@@ -1,20 +1,20 @@
 [*]
-[*] GTKWave Analyzer v3.3.116 (w)1999-2023 BSI
-[*] Thu Sep 24 19:19:33 2026
+[*] GTKWave Analyzer v3.3.104 (w)1999-2020 BSI
+[*] Sun Nov 22 09:42:02 2026
 [*]
 [dumpfile] "/home/fachat/Shared/csa_cbmio/petio/sim/shell_cpu.vcd"
-[dumpfile_mtime] "Thu Sep 24 19:18:21 2026"
-[dumpfile_size] 6460095
+[dumpfile_mtime] "Mon Nov 16 19:39:39 2026"
+[dumpfile_size] 4388854
 [savefile] "/home/fachat/Shared/csa_cbmio/petio/sim/romtb.gtkw"
-[timestart] 123980000000
+[timestart] 468480000000
 [size] 1920 993
-[pos] -27 -1
-*-31.734156 139500000000 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[pos] -1 -1
+*-32.509335 485410000000 -1 523720000000 493980000000 469900000000 446180000000 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
 [treeopen] tb_shell_cpu.
 [treeopen] tb_shell_cpu.shell_dut.
 [treeopen] tb_shell_cpu.shell_dut.via1_c.
-[sst_width] 288
-[signals_width] 230
+[sst_width] 283
+[signals_width] 245
 [sst_expanded] 1
 [sst_vpaned_height] 296
 @200
@@ -23,13 +23,17 @@
 tb_shell_cpu.cpu_dut.nres
 tb_shell_cpu.cpu_dut.phi2
 @22
+[color] 2
 tb_shell_cpu.cpu_dut.cpu_addr[15:0]
 @28
 tb_shell_cpu.cpu_dut.cpu_rwb
+tb_shell_cpu.cpu_dut.cpu_p[7:0]
 @22
 tb_shell_cpu.cpu_dut.cpu_din[7:0]
 tb_shell_cpu.cpu_dut.cpu_dout[7:0]
 tb_shell_cpu.cpu_dut.opcode[7:0]
+@28
+tb_shell_cpu.cpu_dut.cpu_a[7:0]
 @200
 -TB
 @28
@@ -64,16 +68,35 @@ tb_shell_cpu.shell_dut.via1_c.wen
 tb_shell_cpu.shell_dut.via1_c.addr[3:0]
 tb_shell_cpu.shell_dut.via1_c.acr[7:0]
 tb_shell_cpu.shell_dut.via1_c.pcr[7:0]
-@23
 tb_shell_cpu.shell_dut.via1_c.tmr_b.timer_b_latch[7:0]
 @28
 tb_shell_cpu.shell_dut.via1_c.tmr_b.w_t2c_h
 @22
 tb_shell_cpu.shell_dut.via1_c.timer_b_count[15:0]
+@28
+tb_shell_cpu.shell_dut.via1_c.ser.t2l_ufl
+tb_shell_cpu.shell_dut.via1_c.ser.sclk_toggle
+tb_shell_cpu.shell_dut.via1_c.ser.sclk_latch
+@29
+tb_shell_cpu.shell_dut.via1_c.ser.sr_run
+@28
+tb_shell_cpu.shell_dut.via1_c.ser.sclk_next
+tb_shell_cpu.shell_dut.via1_c.ser.sclo_cb1
+tb_shell_cpu.shell_dut.via1_c.cb1_o_int
+tb_shell_cpu.shell_dut.via1_c.cb1_c
+tb_shell_cpu.shell_dut.via1_c.ser.cb1_in
+tb_shell_cpu.shell_dut.via1_c.ser.cb1_reg
+tb_shell_cpu.shell_dut.via1_c.ser.cb1_prev
+tb_shell_cpu.shell_dut.via1_c.ser.sclk_edge
+tb_shell_cpu.shell_dut.via1_c.ser.sr_shift
+@22
+tb_shell_cpu.shell_dut.via1_c.ser.sr[7:0]
 tb_shell_cpu.shell_dut.via1_c.timer_a_count[15:0]
 @28
 tb_shell_cpu.shell_dut.via1_c.irq_events[6:0]
 tb_shell_cpu.shell_dut.via1_c.irq_flags[6:0]
+tb_shell_cpu.shell_dut.via1_c.cb1_t
+tb_shell_cpu.shell_dut.via1_c.cb1_o
 tb_shell_cpu.shell_dut.via1_c.cb1_i
 tb_shell_cpu.shell_dut.via1_c.cb1_t
 tb_shell_cpu.shell_dut.via1_c.cb1_c
@@ -87,22 +110,20 @@ tb_shell_cpu.shell_dut.via1_c.cb2_d1
 -VIA SR
 @28
 tb_shell_cpu.shell_dut.via1_c.shift_reg[7:0]
-@420
-tb_shell_cpu.shell_dut.via1_c.ser.sr_bit_cnt
-@28
-tb_shell_cpu.shell_dut.via1_c.ser.sr_last_bit
-tb_shell_cpu.shell_dut.via1_c.ser.sr_is_output
-tb_shell_cpu.shell_dut.via1_c.ser.sr_disabled
-tb_shell_cpu.shell_dut.via1_c.ser.sr_running
 tb_shell_cpu.shell_dut.via1_c.ser.sr_shift
-tb_shell_cpu.shell_dut.via1_c.ser.sr_wr
 @200
 -PIA1
 @28
 tb_shell_cpu.shell_dut.pia1_c.cra[5:0]
 tb_shell_cpu.shell_dut.pia1_c.ddra_a
 tb_shell_cpu.shell_dut.pia1_c.porta_a
+tb_shell_cpu.shell_dut.pia1_c.porta_in[7:0]
 tb_shell_cpu.shell_dut.pia1_c.porta[7:0]
 tb_shell_cpu.shell_dut.pia1_c.porta_dir[7:0]
 [pattern_trace] 1
+!001000@@
+?"F146
+@23
+tb_shell_cpu.cpu_dut.cpu_addr[15:0]
+!!
 [pattern_trace] 0

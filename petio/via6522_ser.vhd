@@ -82,7 +82,10 @@ begin
 	 cb1_t_int <= '0' when acr(4 downto 2) = "000" 		-- input when off
 					else '0' when acr(3 downto 2) = "11"	-- input when under external clock
 					else '1';										-- else output
-	 cb1_o_int <= sclo_cb1;
+					
+	 -- note that the output follows sclk_next via transparent latch, 
+	 -- so changes immediately, not like sclo_cb1 at the end of phi2
+	 cb1_o_int <= sclk_next; --sclo_cb1;
 	 
 	 shift_reg <= sr_latch;
 	 
@@ -110,20 +113,27 @@ begin
             end if;
 		end if;
 
-		if (rising_edge(phi2)) then
+		if (falling_edge(phi2)) then
 			cb1_reg <= cb1_in;
 		end if;
-		if (rising_edge(phi2)) then
-			cb1_prev <= cb1_reg;
-		end if;
+--		if (rising_edge(phi2)) then
+--			cb1_reg <= cb1_in;
+--		end if;
+--		if (rising_edge(phi2)) then
+--			cb1_prev <= cb1_reg;
+--		end if;
 		
 		-- falling edge for output, rising edge for input
+		-- edge detector in the VIA SR is very fast, only one latch to
+		-- delay, then comparing with the actual input.
  		if (acr(4) = '1') then
 			-- output
-			sclk_edge <= cb1_prev and not(cb1_reg);
+--			sclk_edge <= cb1_prev and not(cb1_reg);
+			sclk_edge <= cb1_reg and not(cb1_in);
 		 else
 			-- input
-			sclk_edge <= not(cb1_prev) and cb1_reg;
+--			sclk_edge <= not(cb1_prev) and cb1_reg;
+			sclk_edge <= not(cb1_reg) and cb1_in;
 		end if;
 
 		if (falling_edge(phi2)) then
