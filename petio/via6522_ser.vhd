@@ -102,6 +102,9 @@ begin
         sflag_o(0) <= (rd or we) and asel_sr;
     end process;
 
+	 sclk_edge <= cb1_reg and not(cb1_in) when acr(4) = '1'
+				else not(cb1_reg) and cb1_in;
+				
     process (phi2, acr, cb1_prev, cb1_reg)
     begin
 		-- sr_run (falling): set when SR is read or written to
@@ -113,28 +116,20 @@ begin
             end if;
 		end if;
 
-		if (falling_edge(phi2)) then
+		if (rising_edge(phi2)) then
 			cb1_reg <= cb1_in;
 		end if;
---		if (rising_edge(phi2)) then
---			cb1_reg <= cb1_in;
---		end if;
---		if (rising_edge(phi2)) then
---			cb1_prev <= cb1_reg;
---		end if;
 		
 		-- falling edge for output, rising edge for input
 		-- edge detector in the VIA SR is very fast, only one latch to
 		-- delay, then comparing with the actual input.
- 		if (acr(4) = '1') then
-			-- output
---			sclk_edge <= cb1_prev and not(cb1_reg);
-			sclk_edge <= cb1_reg and not(cb1_in);
-		 else
-			-- input
---			sclk_edge <= not(cb1_prev) and cb1_reg;
-			sclk_edge <= not(cb1_reg) and cb1_in;
-		end if;
+-- 		if (acr(4) = '1') then
+--			-- output
+--			sclk_edge <= cb1_reg and not(cb1_in);
+--		 else
+--			-- input
+--			sclk_edge <= not(cb1_reg) and cb1_in;
+--		end if;
 
 		if (falling_edge(phi2)) then
 				-- <- data_in
@@ -155,7 +150,8 @@ begin
             if sr_latch_write = '1' then
                 sr_latch <= sr_latch_pre;
             else
-                if sr_shift = '1' then
+                --if sr_shift = '1' then
+					 if (sclk_edge = '1' and ifr(2) = '0') then
                     so_cb2 <= sr(7);
                     sr_latch <= sr(6 downto 0) & sr_in;
                 else
@@ -165,13 +161,15 @@ begin
             end if;
 		end if;
 
-		if (falling_edge(phi2)) then
+		if (rising_edge(phi2)) then
 				-- falling
 				-- <- sclk_edge (rising)
 				-- <- sr_latch (rising)
 				-- -> sr_shift (falling)
 				-- -> sr (falling)
             sr_shift <= sclk_edge and not ifr(2);
+		end if;
+		if (falling_edge(phi2)) then
             sr <= sr_latch;
 		end if;
 
