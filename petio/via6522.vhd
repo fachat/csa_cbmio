@@ -309,19 +309,19 @@ begin
 					cb2_d2 <= cb2_d1;
 
 					-- input registers
-					port_a_c <= port_a_i;
-					port_b_c <= port_b_i;
+--					port_a_c <= port_a_i;
+--					port_b_c <= port_b_i;
 				end if;
 			end if;
 			
 			if (rising_edge(phi2)) then 
             -- input latch emulation
             if pa_latch_en = '0' or ca1_irq_flag = '0' then
-                ira <= port_a_c;
+                ira <= port_a_i;
             end if;
             
             if pb_latch_en = '0' or cb1_irq_flag = '0' then
-                irb <= port_b_c;
+                irb <= port_b_i;
             end if;            
 			end if;
 
@@ -448,12 +448,20 @@ begin
             case addr is
             when X"0" => -- ORB
                 --Port B reads its own output register for pins set to output.
+					if pb_latch_en = '0' or cb1_irq_flag = '0' then
+                data_out <= (pio_i.prb and pio_i.ddrb) or (port_b_i and not pio_i.ddrb);
+					else 
                 data_out <= (pio_i.prb and pio_i.ddrb) or (irb and not pio_i.ddrb);
+					end if;
                 if tmr_a_output_en='1' then
                     data_out(7) <= timer_a_out;
                 end if;
             when X"1" => -- ORA
+					if pa_latch_en = '0' or ca1_irq_flag = '0' then
+                data_out <= port_a_i;
+					else
                 data_out <= ira;
+					end if;
             when X"2" => -- DDRB
                 data_out <= pio_i.ddrb;
             when X"3" => -- DDRA
@@ -481,7 +489,11 @@ begin
             when X"E" => -- IER
                 data_out <= '0' & irq_mask;
             when X"F" => -- ORA
+					if pa_latch_en = '0' or ca1_irq_flag = '0' then
+                data_out <= port_a_i;
+					else
                 data_out <= ira;
+					end if;
             when others =>
                 null;
             end case;
