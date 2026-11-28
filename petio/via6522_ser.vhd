@@ -53,7 +53,10 @@ architecture rtl of via6522_ser is
 		signal sr_cnt        : std_logic_vector(4 downto 0);
 		signal sr_cnt_latch  : std_logic_vector(4 downto 0);
 		signal ifr				: std_logic_vector(2 downto 2);
-		signal cb1_reg			: std_logic;
+		signal cb1_l1			: std_logic;
+		signal cb1_l2			: std_logic;
+		signal cb1_l3			: std_logic;
+		signal cb1_edge		: std_logic;
 		signal cb1_prev		: std_logic;
 begin
 
@@ -102,10 +105,13 @@ begin
         sflag_o(0) <= (rd or we) and asel_sr;
     end process;
 
-	 sclk_edge <= cb1_reg and not(cb1_in) when acr(4) = '1'
-				else not(cb1_reg) and cb1_in;
+--	 sclk_edge <= cb1_reg and not(cb1_in) when acr(4) = '1'
+--				else not(cb1_reg) and cb1_in;
+
+	 cb1_edge <= cb1_l3 and not(cb1_l2) when acr(4) = '1'
+				else cb1_l2 and not(cb1_l3);
 				
-    process (phi2, acr, cb1_prev, cb1_reg)
+    process (phi2, acr, cb1_prev, cb1_in, cb1_l2)
     begin
 		-- sr_run (falling): set when SR is read or written to
 		if (falling_edge(phi2)) then
@@ -116,8 +122,11 @@ begin
             end if;
 		end if;
 
+		if (falling_edge(phi2)) then
+			cb1_l2 <= cb1_in;
+		end if;
 		if (rising_edge(phi2)) then
-			cb1_reg <= cb1_in;
+			cb1_l3 <= cb1_l2;
 		end if;
 		
 		-- falling edge for output, rising edge for input
@@ -154,7 +163,7 @@ begin
                 sr_latch <= sr_latch_pre;
             else
                 --if sr_shift = '1' then
-					 if (sclk_edge = '1' and ifr(2) = '0') then
+					 if (cb1_edge = '1' and ifr(2) = '0') then
                     so_cb2 <= sr(7);
                     sr_latch(7 downto 1) <= sr(6 downto 0);
 						  -- shortcut, as the real VIA uses latches, so directly
@@ -181,7 +190,7 @@ begin
 				-- <- sr_latch (rising)
 				-- -> sr_shift (falling)
 				-- -> sr (falling)
-            sr_shift <= sclk_edge and not ifr(2);
+            sr_shift <= cb1_edge and not ifr(2);
 		end if;
 		if (falling_edge(phi2)) then
 			if (reset = '1') then
