@@ -147,19 +147,33 @@ begin
 				-- <- sr_latch_pre, _write
 				--> sr_latch (rising)
 				--> so_cb2 (rising)
-            if sr_latch_write = '1' then
+				if (reset = '1') then
+					sr_latch <= (others => '0');
+					so_cb2 <= '0';
+				elsif sr_latch_write = '1' then
                 sr_latch <= sr_latch_pre;
             else
                 --if sr_shift = '1' then
 					 if (sclk_edge = '1' and ifr(2) = '0') then
                     so_cb2 <= sr(7);
-                    sr_latch <= sr(6 downto 0) & sr_in;
+                    sr_latch(7 downto 1) <= sr(6 downto 0);
+						  -- shortcut, as the real VIA uses latches, so directly
+						  -- shifts bit 7 into bit 0 via CB2. But as we use 
+						  -- registers, we cannot take the detour via CB2, which
+						  -- would constitute a 9th bit
+						  if (acr(4) = '0') then
+								sr_latch(0) <= sr_in;
+						  else
+								sr_latch(0) <= sr(7);
+						  end if;
                 else
                     so_cb2 <= so_cb2;
                     sr_latch <= sr;
                 end if;
             end if;
 		end if;
+
+                    --so_cb2 <= sr(7);
 
 		if (rising_edge(phi2)) then
 				-- falling
@@ -170,7 +184,11 @@ begin
             sr_shift <= sclk_edge and not ifr(2);
 		end if;
 		if (falling_edge(phi2)) then
+			if (reset = '1') then
+				sr <= (others => '0');
+			else
             sr <= sr_latch;
+			end if;
 		end if;
 
 		if (falling_edge(phi2)) then
@@ -179,7 +197,7 @@ begin
 			 -- -> sclk_toggle (falling)
           if ((acr(4 downto 2) = "100" or acr(3 downto 2) = "01")
                 and t2l_ufl = '1')
-               or acr(3 downto 2) = "10" then
+               or (acr(3 downto 2) = "10") then
               sclk_toggle <= not ifr(2);
           else
               sclk_toggle <= '0';
