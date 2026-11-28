@@ -7,6 +7,8 @@ architecture spartan6 of qclk_pll is
 
     signal clk16_raw    : std_logic;
     signal clk16        : std_logic;
+    signal phi2x8_raw   : std_logic;
+    signal phi2x8_int   : std_logic;
     signal qclk_raw     : std_logic;
     signal dcm1_locked  : std_logic;
     signal dcm2_locked  : std_logic;
@@ -28,7 +30,7 @@ begin
         port map (
             CLKFX      => clk16_raw,
             CLKFX180   => open,
-            CLKFXDV    => open,
+            CLKFXDV    => phi2x8_raw,
             LOCKED     => dcm1_locked,
             PROGDONE   => open,
             STATUS     => dcm1_status,
@@ -44,6 +46,12 @@ begin
         port map (
             I => clk16_raw,
             O => clk16
+        );
+
+    phi2x8_bufg: BUFG
+        port map (
+            I => phi2x8_raw,
+            O => phi2x8_int
         );
 
     dcm_qclk: DCM_CLKGEN
@@ -76,6 +84,10 @@ begin
             I => qclk_raw,
             O => qclk
         );
+
+    phi2x8 <= phi2x8_int;
+    phi2falling_en <= '1' when phi2 = '1' else '0'; 
+    phi2rising_en <= '1' when phi2 = '0' else '0';
 
     locked <= dcm1_locked and dcm2_locked;
 

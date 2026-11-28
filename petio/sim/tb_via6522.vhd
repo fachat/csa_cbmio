@@ -12,7 +12,10 @@ entity tb_via6522 is
 end entity;
 
 architecture tb of tb_via6522 is
+  constant PHI2X8_HALF : time := 62.5 ns;
+
   signal phi2     : std_logic := '0';
+  signal phi2_phase     : integer range 0 to 7 := 0;
   signal reset    : std_logic := '1';
   signal addr     : std_logic_vector(3 downto 0) := (others => '0');
   signal wen      : std_logic := '0';

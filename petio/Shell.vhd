@@ -26,11 +26,6 @@ use ieee.numeric_std.all;
 -- arithmetic functions with Signed or Unsigned values
 --use IEEE.NUMERIC_STD.ALL;
 
--- Uncomment the following library declaration if instantiating
--- any Xilinx primitives in this code.
---library UNISIM;
---use UNISIM.VComponents.all;
-
 entity Shell is
 	Port (
 		phi2: in std_logic;
@@ -119,6 +114,8 @@ architecture Behavioral of Shell is
 	signal nbe_out: std_logic;
 	signal res: std_logic;
 	signal phi2_int: std_logic;
+	signal phi2_clk: std_logic;
+	signal phi2_ibuf: std_logic;
 	
 	signal int_out: std_logic;
 	signal qclk: std_logic;
@@ -345,6 +342,9 @@ architecture Behavioral of Shell is
     Port ( phi2 : in  STD_LOGIC;
            nres : in  STD_LOGIC;
            qclk : out  STD_LOGIC;
+           phi2x8 : out  STD_LOGIC;
+           phi2falling_en : out  STD_LOGIC;
+           phi2rising_en : out  STD_LOGIC;
            locked : out  STD_LOGIC);
 	end component;
 	
@@ -363,12 +363,23 @@ architecture Behavioral of Shell is
 	
 begin
 
-	phi2_p: process(nres, qclk, phi2)
-	begin
-		--if (falling_edge(qclk)) then
-			phi2_int <= phi2;
-		--end if;
-	end process;
+--	-- phi2 is a CLK signal
+--	-- phi2_int isn't
+--	phi2_ibufg: IBUFG
+--		port map (
+--			I => phi2,
+--			O => phi2_ibuf
+--		);
+--	phi2_bufg: BUFG
+--		port map (
+--			I => phi2_ibuf,
+--			O => phi2_clk
+--		);
+	
+	phi2_int <= phi2; --phi2_ibuf;
+	
+--	phi2_int <= phi2;
+--	phi2_clk <= phi2;
 	
 	rtx <= '1' when via1_sel ='1' and A(3 downto 0) = X"6" else '0';
 	rrts <= qclk_div; --nbe_out; --D_in(2);
@@ -392,7 +403,7 @@ begin
 		or int_out;
 	
 	res <= not(nres);
-	uart_nres <= nres and qclk_locked;
+	--uart_nres <= nres and qclk_locked;
 	
 	D_in <= D;
 	D <= (others => 'Z') when rwb = '0'
@@ -411,7 +422,7 @@ begin
 	-- userport (inputs)
 	up(8) <= 'Z';
 	up(12) <= 'Z' when via1_cb1_dir = '0' else via1_cb1_out;
-	up(13) <= 'Z';
+	up(13) <= 'Z' when via1_pb_dir(5) = '0' else via1_pb_out(5);
 
 	-- SPI (5V)
 	spimosi <= '1';
@@ -473,16 +484,6 @@ begin
 	
 	----------------------------------------------------
 
-	qclk_c: qclk_pll
-		port map (
-			phi2 => phi2_int,
-			nres => nres,
-			qclk => qclk,
-			locked => qclk_locked
-		);
-
-	----------------------------------------------------
-
 	pia1_c: pia6520
 	   Port map (
 			nres,
@@ -514,7 +515,7 @@ begin
 	ksel <= pia1_pa_out(3 downto 0);
 	pia1_pb_in <= kin;
 	
-	pia1_pa_in(7) <= up(10) when test_enable = '0' or via1_cb1_dir = '0' else via1_cb1_out;
+	pia1_pa_in(7) <= up(10) when (test_enable = '0' or via1_cb1_dir = '0') else via1_cb1_out;
 	up(10) <= pia1_pa_out(7) when pia1_pa_dir(7) = '1' else 'Z';
 	
 	pia1_pa_in(6) <= eoi;
@@ -626,7 +627,7 @@ begin
 	via1_pa_in(4) <= up(7) when test_enable = '0' or via1_pb_dir(3) = '0' else via1_pb_out(3);
 	via1_pa_in(5) <= up(6) when test_enable = '0' or via1_pa_dir(6) = '0' else via1_pa_out(6);
 	via1_pa_in(6) <= up(5) when test_enable = '0' or via1_pa_dir(5) = '0' else via1_pa_out(5);
-	via1_pa_in(7) <= up(4);
+	via1_pa_in(7) <= up(4) when test_enable = '0' or via1_cb2_dir = '0' else via1_cb2_out;
 	
 	via1_pb_in(0) <= ndac and ndac_out;
 	via1_pb_in(1) <= 'Z'; -- nrfd out
