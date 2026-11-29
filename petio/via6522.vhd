@@ -125,8 +125,9 @@ architecture viasim of via6522 is
     alias  timer_b_clr_strobe  : std_logic is irq_clr_strobe(5);
     alias  timer_a_clr_strobe  : std_logic is irq_clr_strobe(6);
 
-    alias  ca1_irq_flag      : std_logic is irq_flags(1);
-    alias  cb1_irq_flag      : std_logic is irq_flags(5);
+    alias  ca1_irq_flag      	: std_logic is irq_flags(1);
+    alias  cb1_irq_flag      	: std_logic is irq_flags(5);
+	 alias  ser_irq_flag			: std_logic is irq_flags(2);
 
     alias tmr_a_output_en   : std_logic is acr(7);
     alias tmr_a_freerun     : std_logic is acr(6);
@@ -199,8 +200,8 @@ architecture viasim of via6522 is
     port (
 		  phi2				: in  std_logic;
         reset           : in  std_logic;
-        acr             : in  std_logic_vector(7 downto 0);
-        irq_flag2       : in  std_logic;
+        acr             : in  std_logic_vector(4 downto 2);
+        ser_irq_flag     : in  std_logic;
         addr            : in  std_logic_vector(3 downto 0);
         wen             : in  std_logic;
         ren             : in  std_logic;
@@ -211,9 +212,9 @@ architecture viasim of via6522 is
         shift_reg       : out std_logic_vector(7 downto 0);
         serial_event    : out std_logic;
         serport_en      : out std_logic;
-        ser_cb2_o       : out std_logic;
-        cb1_t_int       : out std_logic;
-        cb1_o_int       : out std_logic;
+        cb2_o     	   : out std_logic;
+        cb1_t  	      : out std_logic;
+        cb1_o	         : out std_logic;
 		  ser_dbg			: out std_logic);
     end component;
 
@@ -610,8 +611,8 @@ begin
     port map (
 		  phi2 => phi2,
         reset => reset,
-        acr => acr,
-        irq_flag2 => irq_flags(2),
+        acr => acr(4 downto 2),
+        ser_irq_flag => ser_irq_flag,
         addr => addr,
         wen => wen,
         ren => ren,
@@ -622,9 +623,9 @@ begin
         shift_reg => shift_reg,
         serial_event => serial_event_sig,
         serport_en => serport_en,
-        ser_cb2_o => ser_cb2_o,
-        cb1_t_int => cb1_t_int,
-        cb1_o_int => cb1_o_int,
+        cb2_o => ser_cb2_o,
+        cb1_t => cb1_t_int,
+        cb1_o => cb1_o_int,
 		  ser_dbg => ser_dbg);
 
 end viasim;
