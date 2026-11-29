@@ -46,7 +46,7 @@ begin
     --w_t1l_h <= '1' when we = '1' and addr = ADDR_T1L_H else '0';
     t1_load <= '1' when t1_ufl_prev = '1' or w_t1c_h = '1' else '0';
 
-    process (phi2)
+    process (phi2, w_t1c_h, acr, t1_run, t1_pb7_prev)
     begin
         if rising_edge(phi2) then
                 if t1_load = '1' then
@@ -78,13 +78,6 @@ begin
                 t1_run <= '0';
             end if;
 		  end if;
-
---				-- w_t1c_h is set at falling, s_t1_prev is set a rising
---            if w_t1c_h = '1' then
---                t1_run <= '1';
---            elsif reset = '1' or (s_t1_prev = '1' and acr(6) = '0') then
---                t1_run <= '0';
---            end if;
 
         if falling_edge(phi2) then
                 if t1_run = '1' and t1_ufl = '1' then

@@ -101,6 +101,8 @@ begin
 
 	 cb1_edge <= cb1_l3 and not(cb1_l2) when acr(4) = '1'
 				else cb1_l2 and not(cb1_l3);
+
+	 sclk_next <= sclk_latch or not sr_run;
 				
     process (phi2, acr, cb1_prev, cb1_in, cb1_l2)
     begin
@@ -190,8 +192,6 @@ begin
               sclk_toggle <= '0';
           end if;
 		end if;
-
-		sclk_next <= sclk_latch or not sr_run;
 		
 		if (rising_edge(phi2)) then
 			-- sclk_latch, sr_run are falling

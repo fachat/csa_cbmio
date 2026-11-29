@@ -118,8 +118,6 @@ architecture Behavioral of Shell is
 	signal phi2_ibuf: std_logic;
 	
 	signal int_out: std_logic;
-	signal qclk: std_logic;
-	signal qclk_locked: std_logic;
 	signal uart_nres: std_logic;
 
 	-- IEEE488 signals output from PET (depends on direction)
@@ -338,16 +336,6 @@ architecture Behavioral of Shell is
            dcd : in  STD_LOGIC);
 	end component;
 
-	component qclk_pll is
-    Port ( phi2 : in  STD_LOGIC;
-           nres : in  STD_LOGIC;
-           qclk : out  STD_LOGIC;
-           phi2x8 : out  STD_LOGIC;
-           phi2falling_en : out  STD_LOGIC;
-           phi2rising_en : out  STD_LOGIC;
-           locked : out  STD_LOGIC);
-	end component;
-	
 	-- test timer (50Hz)
 	signal test_counter: std_logic_vector(15 downto 0);
 	-- test
@@ -384,17 +372,7 @@ begin
 	rtx <= '1' when via1_sel ='1' and A(3 downto 0) = X"6" else '0';
 	rrts <= qclk_div; --nbe_out; --D_in(2);
 	iopage <= rcts;
-	
-	qclk_div_p: process(qclk, qclk_cnt, nres)
-	begin
-		if (nres = '0') then
---			qclk_cnt <= (others => '0');
-		elsif (falling_edge(qclk)) then
-				qclk_div <= not(qclk_div);
-		end if;
-	end process;
-	
-	
+		
 	irq <= pia1_irq 
 		or pia2_irq 
 		or via1_irq 

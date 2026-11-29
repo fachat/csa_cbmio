@@ -246,8 +246,6 @@ begin
         ca2_pulse_o     when "01",
         '0'             when "10",
         '1'             when others;
---	 ca2_t <= '1';
---	 ca2_o <= cb1_o_int;
         
     with cb2_out_mode select hs_cb2_o <= 
         cb2_handshake_o when "00",
@@ -265,7 +263,8 @@ begin
     end process;
 
 
-    process(phi2, ca1_i, ca2_i, cb1_i, cb2_i)
+    process(phi2, reset, ca1_i, ca2_i, cb1_i, cb2_i, cb1_t_int, cb1_o_int,
+				addr, acr, irq_flags, pio_i)
     begin
             if reset='1' then
                 -- Reset avoids packing into shift register
@@ -309,9 +308,6 @@ begin
 					cb1_d2 <= cb1_d1;
 					cb2_d2 <= cb2_d1;
 
-					-- input registers
---					port_a_c <= port_a_i;
---					port_b_c <= port_b_i;
 				end if;
 			end if;
 			
