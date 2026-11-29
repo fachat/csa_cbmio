@@ -48,6 +48,13 @@ entity Shell is
 		spimiso: in std_logic;
 		spiclk: out std_logic;
 		
+		-- I2C (3.3V)
+		sda: inout std_logic;
+		scl: inout std_logic;
+		
+		-- RS232 clock in 
+		ser_clk: in std_logic;
+		
 		-- "left" rs232
 		lcts: in std_logic;
 		lrts: out std_logic;
@@ -75,7 +82,7 @@ entity Shell is
 		c1mtr: out std_logic;
 		
 		-- userport
-		up: inout std_logic_vector(13 downto 0);
+		up: inout std_logic_vector(14 downto 0);
 		
 		-- serial IEC
 		datain: in std_logic;
@@ -89,7 +96,10 @@ entity Shell is
 		
 		-- keyboard
 		ksel: out std_logic_vector(3 downto 0);
-		kin: in std_logic_vector(7 downto 0);
+		--kin: in std_logic_vector(7 downto 0);
+		kin_clk: out std_logic;
+		kin_latch: out std_logic;
+		kin_q7: in std_logic;
 		
 		-- IEEE488
 		dio: inout std_logic_vector(7 downto 0);
@@ -102,7 +112,8 @@ entity Shell is
 		atn: inout std_logic;
 		psrq: inout std_logic;
 		te: out std_logic;
-		dc: out std_logic
+		dc: out std_logic;
+		atna_out: out std_logic
 	);
 end Shell;
 
@@ -133,6 +144,9 @@ architecture Behavioral of Shell is
 	-- Serial IEC
 	signal fserdir: std_logic;
 	
+	-- keyboard 
+	signal kin: std_logic_vector(7 downto 0);
+
 	-- components and related signals
 	
 	component ioselect is
@@ -275,8 +289,6 @@ architecture Behavioral of Shell is
 			data_in     : in  std_logic_vector(7 downto 0);
 			data_out    : out std_logic_vector(7 downto 0);
 
---			phi2_ref    : out std_logic;
-
 			-- pio --
 			port_a_o    : out std_logic_vector(7 downto 0);
 			port_a_t    : out std_logic_vector(7 downto 0);
@@ -303,18 +315,6 @@ architecture Behavioral of Shell is
 
 			irq         : out std_logic );
 	end component;
-	
-	component ieeedir is
-    Port ( 
-           phi2 : in  STD_LOGIC;
-           nres : in  STD_LOGIC;
-			  dio_in : in  STD_LOGIC_VECTOR (7 downto 0);
-           atn_in : in  STD_LOGIC;
-           dav_in : in  STD_LOGIC;
-           nrfd_in : in  STD_LOGIC;
-			  is_out : out STD_LOGIC
-	 );
-	end component;
 
 	component uart_shell is
     Port ( phi2 : in  STD_LOGIC;
@@ -336,8 +336,31 @@ architecture Behavioral of Shell is
            dcd : in  STD_LOGIC);
 	end component;
 
-	-- test timer (50Hz)
-	signal test_counter: std_logic_vector(15 downto 0);
+	-- helper components
+	
+	component ieeedir is
+    Port ( 
+           phi2 : in  STD_LOGIC;
+           nres : in  STD_LOGIC;
+			  dio_in : in  STD_LOGIC_VECTOR (7 downto 0);
+           atn_in : in  STD_LOGIC;
+           dav_in : in  STD_LOGIC;
+           nrfd_in : in  STD_LOGIC;
+			  is_out : out STD_LOGIC
+	 );
+	end component;
+
+	component key_deser is
+    Port ( 
+           phi2 : in  STD_LOGIC;
+           shift_clk : in  STD_LOGIC;
+           kin_q7 : in  STD_LOGIC;
+           kin_latch : out  STD_LOGIC;
+           kin_clk : out  STD_LOGIC;
+			  kin : out STD_LOGIC_VECTOR(7 downto 0)
+	 );
+	end component;
+
 	-- test
 	signal ign_rtx: std_logic;
 	signal ign_rrts: std_logic;
@@ -345,33 +368,17 @@ architecture Behavioral of Shell is
 	-- which I/O page to use (either 8 or 9)
 	signal iopage: std_logic;
 	
-	-- divider for qclk
-	signal qclk_cnt: std_logic_vector(7 downto 0);
-	signal qclk_div: std_logic;
-	
 begin
 
---	-- phi2 is a CLK signal
---	-- phi2_int isn't
---	phi2_ibufg: IBUFG
---		port map (
---			I => phi2,
---			O => phi2_ibuf
---		);
---	phi2_bufg: BUFG
---		port map (
---			I => phi2_ibuf,
---			O => phi2_clk
---		);
 	
 	phi2_int <= phi2; --phi2_ibuf;
 	
---	phi2_int <= phi2;
---	phi2_clk <= phi2;
-	
+	-- debug outputs
 	rtx <= '1' when via1_sel ='1' and A(3 downto 0) = X"6" else '0';
-	rrts <= qclk_div; --nbe_out; --D_in(2);
-	iopage <= rcts;
+	rrts <= nbe_out; --D_in(2);
+	
+	-- $e8xx or $e9xx
+	iopage <= '0'; --rcts;
 		
 	irq <= pia1_irq 
 		or pia2_irq 
@@ -432,6 +439,9 @@ begin
 	eoi <= eoi_out when ieee_is_out = '1' else 'Z';
 	
 	dio(7 downto 0) <= dio_out when ieee_is_out = '1' else (others => 'Z');
+	
+	-- needs to be zero, so NRFD/NDAC are not pulled low by the inverter
+	atna_out <= '0';
 	
 	----------------------------------------------------
 	-- fake interrupt as long as pia int does not seem to work
@@ -780,6 +790,16 @@ begin
 		dav,
 		nrfd,
 		ieee_is_out
+	);
+
+	key_deser_c: key_deser
+	port map(
+           phi2 		=> phi2,
+           shift_clk => ser_clk,
+           kin_q7 	=> kin_q7,
+           kin_latch => kin_latch,
+           kin_clk	=> kin_clk,
+			  kin 		=> kin
 	);
 	
 	-- IO select
