@@ -26,11 +26,6 @@ use ieee.numeric_std.all;
 -- arithmetic functions with Signed or Unsigned values
 --use IEEE.NUMERIC_STD.ALL;
 
--- Uncomment the following library declaration if instantiating
--- any Xilinx primitives in this code.
---library UNISIM;
---use UNISIM.VComponents.all;
-
 entity Shell is
 	Port (
 		phi2: in std_logic;
@@ -42,6 +37,10 @@ entity Shell is
 				
 		irq: out std_logic;
 		nbe: out std_logic;
+		
+		-- Test fixture toggle
+		-- used in test bench only, so defaults to off
+		test_enable: in std_logic := '0';
 		
 		-- SPI (5V)
 		spiiosel: out std_logic;
@@ -114,8 +113,12 @@ architecture Behavioral of Shell is
 		
 	signal nbe_out: std_logic;
 	signal res: std_logic;
+	signal phi2_int: std_logic;
+	signal phi2_clk: std_logic;
+	signal phi2_ibuf: std_logic;
 	
 	signal int_out: std_logic;
+	signal uart_nres: std_logic;
 
 	-- IEEE488 signals output from PET (depends on direction)
 	signal ieee_is_out: std_logic;	-- 1 when sending from host (us) to device (on bus)
@@ -315,6 +318,7 @@ architecture Behavioral of Shell is
 
 	component uart_shell is
     Port ( phi2 : in  STD_LOGIC;
+           qclk : in  STD_LOGIC;
            rwb : in  STD_LOGIC;
            nres : in  STD_LOGIC;
 			  sel : in STD_LOGIC;
@@ -331,7 +335,7 @@ architecture Behavioral of Shell is
            ri : in  STD_LOGIC;
            dcd : in  STD_LOGIC);
 	end component;
-	
+
 	-- test timer (50Hz)
 	signal test_counter: std_logic_vector(15 downto 0);
 	-- test
@@ -341,12 +345,34 @@ architecture Behavioral of Shell is
 	-- which I/O page to use (either 8 or 9)
 	signal iopage: std_logic;
 	
+	-- divider for qclk
+	signal qclk_cnt: std_logic_vector(7 downto 0);
+	signal qclk_div: std_logic;
+	
 begin
 
-	rtx <= '1' when via1_sel ='1' and A(3 downto 0) = X"6" else '0';
-	rrts <= nbe_out; --D_in(2);
-	iopage <= rcts;
+--	-- phi2 is a CLK signal
+--	-- phi2_int isn't
+--	phi2_ibufg: IBUFG
+--		port map (
+--			I => phi2,
+--			O => phi2_ibuf
+--		);
+--	phi2_bufg: BUFG
+--		port map (
+--			I => phi2_ibuf,
+--			O => phi2_clk
+--		);
 	
+	phi2_int <= phi2; --phi2_ibuf;
+	
+--	phi2_int <= phi2;
+--	phi2_clk <= phi2;
+	
+	rtx <= '1' when via1_sel ='1' and A(3 downto 0) = X"6" else '0';
+	rrts <= qclk_div; --nbe_out; --D_in(2);
+	iopage <= rcts;
+		
 	irq <= pia1_irq 
 		or pia2_irq 
 		or via1_irq 
@@ -355,6 +381,7 @@ begin
 		or int_out;
 	
 	res <= not(nres);
+	--uart_nres <= nres and qclk_locked;
 	
 	D_in <= D;
 	D <= (others => 'Z') when rwb = '0'
@@ -372,8 +399,8 @@ begin
 	
 	-- userport (inputs)
 	up(8) <= 'Z';
-	up(12) <= 'Z';
-	up(13) <= 'Z';
+	up(12) <= 'Z' when via1_cb1_dir = '0' else via1_cb1_out;
+	up(13) <= 'Z' when via1_pb_dir(5) = '0' else via1_pb_out(5);
 
 	-- SPI (5V)
 	spimosi <= '1';
@@ -412,9 +439,9 @@ begin
 	fake_int: block
 		signal int_cnt: std_logic_vector(15 downto 0);
 	begin
-	  int_p: process(phi2, nres)
+	  int_p: process(phi2_int, nres)
 	  begin
-		if  (falling_edge(phi2)) then
+		if  (falling_edge(phi2_int)) then
 			if (nres = '0') then
 				int_cnt <= (others => '0');
 			elsif (int_cnt > 20000) then
@@ -423,7 +450,7 @@ begin
 				int_cnt <= int_cnt + 1;
 			end if;
 		end if;
-		if (rising_edge(phi2)) then
+		if (rising_edge(phi2_int)) then
 			if (int_cnt < 100) then
 				int_out <= '1';
 			else
@@ -434,11 +461,11 @@ begin
 	end block fake_int;
 	
 	----------------------------------------------------
-	
+
 	pia1_c: pia6520
 	   Port map (
 			nres,
-         phi2,
+         phi2_int,
          rwb,
          pia1_sel,
          pia1_irq,
@@ -466,7 +493,7 @@ begin
 	ksel <= pia1_pa_out(3 downto 0);
 	pia1_pb_in <= kin;
 	
-	pia1_pa_in(7) <= up(10);
+	pia1_pa_in(7) <= up(10) when (test_enable = '0' or via1_cb1_dir = '0') else via1_cb1_out;
 	up(10) <= pia1_pa_out(7) when pia1_pa_dir(7) = '1' else 'Z';
 	
 	pia1_pa_in(6) <= eoi;
@@ -476,8 +503,10 @@ begin
 
 	c1sw <= pia1_pa_out(4) when pia1_pa_dir(0) = '1' else 'Z';
 	
-	pia1_ca1_in <= c1rd;		-- cass#1 read
-	pia1_ca2_in <= 'X';		-- eoi out
+	-- cass#1 read
+	pia1_ca1_in <= c1rd when test_enable = '0' or via1_ca2_dir = '0' else via1_ca2_out;
+	-- eoi out
+	pia1_ca2_in <= 'X';
 	eoi_out <= pia1_ca2_out;
 	
 	pia1_cb1_in <= up(13);	-- vdrive
@@ -489,7 +518,7 @@ begin
 	pia2_c: pia6520
 	   Port map (
 			nres,
-         phi2,
+         phi2_int,
          rwb,
          pia2_sel,
          pia2_irq,
@@ -531,7 +560,7 @@ begin
 
 	via1_c: via6522
 	   Port map (
-         phi2,
+         phi2_int,
 			res,
 			A(3 downto 0),
 			via1_wren,
@@ -569,14 +598,20 @@ begin
 	
 	via1_din <= D_in;
 
-	via1_pa_in(3 downto 0) <= up(3 downto 0);
-	via1_pa_in(4) <= up(7);
-	via1_pa_in(5) <= up(6);
-	via1_pa_in(6) <= up(5);
-	via1_pa_in(7) <= up(4);
+	via1_pa_in(0) <= up(0) when test_enable = '0' or via1_pa_dir(1) = '0' else via1_pa_out(1);
+	via1_pa_in(1) <= up(1) when test_enable = '0' or via1_pa_dir(0) = '0' else via1_pa_out(0);
+	via1_pa_in(2) <= up(2) when test_enable = '0' or via1_pa_dir(3) = '0' else via1_pa_out(3);
+	via1_pa_in(3) <= up(3) when test_enable = '0' or via1_pa_dir(2) = '0' else via1_pa_out(2);
+	via1_pa_in(4) <= up(7) when test_enable = '0' or via1_pb_dir(3) = '0' else via1_pb_out(3);
+	via1_pa_in(5) <= up(6) when test_enable = '0' or via1_pa_dir(6) = '0' else via1_pa_out(6);
+	via1_pa_in(6) <= up(5) when test_enable = '0' or via1_pa_dir(5) = '0' else via1_pa_out(5);
+	via1_pa_in(7) <= up(4) when test_enable = '0' or via1_cb2_dir = '0' else via1_cb2_out;
 	
 	via1_pb_in(0) <= ndac and ndac_out;
-	via1_pb_in(3) <= cwr;
+	via1_pb_in(1) <= 'Z'; -- nrfd out
+	via1_pb_in(2) <= 'Z'; -- atn out
+	via1_pb_in(3) <= cwr when test_enable = '0' or via1_pa_dir(4) = '0' else via1_pa_out(4);
+	via1_pb_in(4) <= 'Z'; -- C2 MTR out
 	
 	up(0) <= via1_pa_out(0) when via1_pa_dir(0) = '1' else 'Z';
 	up(1) <= via1_pa_out(1) when via1_pa_dir(1) = '1' else 'Z';
@@ -598,21 +633,22 @@ begin
 	
 	-- graphic
 	up(11) <= via1_ca2_out when via1_ca2_dir = '1' else 'Z';
-
+	via1_ca2_in <= up(11);
+	
 	-- Userport CA1
 	via1_ca1_in <= up(8);
 	-- Cass#2 read
-	via1_cb1_in <= up(12);
+	via1_cb1_in <= up(12) when test_enable = '0' or pia1_pa_dir(7) = '0' else pia1_pa_out(7);
 	
 	-- shift register in/out
 	up(9) <= via1_cb2_out when via1_cb2_dir = '1' else 'Z';
-	via1_cb2_in <= up(9);
+	via1_cb2_in <= up(9) when test_enable = '0' or via1_pa_dir(7) = '0' else via1_pa_out(7);
 	
 	----------------------------------------------------
 
 	via2_c: via6522
 	   Port map (
-         phi2,
+         phi2_int,
 			res,
 			A(3 downto 0),
 			via2_wren,
@@ -645,6 +681,9 @@ begin
 			via2_irq
 		);
 		
+	via2_ca1_in <= '1';
+	via2_ca2_in <= '1';
+	
 	via2_wren <= '1' when via2_sel = '1' and rwb = '0' else '0';
 	via2_rden <= '1' when via2_sel = '1' and rwb = '1' else '0';
 	
@@ -679,47 +718,54 @@ begin
 
 	----------------------------------------------------
 	
-	uart1: uart_shell 
-    Port map ( 
-				phi2,
-				rwb,
-				nres,
-				uart1_sel,
-				A(2 downto 0),
-				uart1_din,
-				uart1_dout,
-				uart1_irq,
-				lrx,
-				ltx,
-				lcts,
-				lrts,
-				ldsr,
-				ldtr,
-				lri,
-				ldcd
-	);
+--	uart1: uart_shell 
+--    Port map ( 
+--				phi2_int,
+--				qclk,
+--				rwb,
+--				uart_nres,
+--				uart1_sel,
+--				A(2 downto 0),
+--				uart1_din,
+--				uart1_dout,
+--				uart1_irq,
+--				lrx,
+--				ltx,
+--				lcts,
+--				lrts,
+--				ldsr,
+--				ldtr,
+--				lri,
+--				ldcd
+--	);
 
 	uart1_din <= D_in;
 
-	uart2: uart_shell 
-    Port map ( 
-				phi2,
-				rwb,
-				nres,
-				uart2_sel,
-				A(2 downto 0),
-				uart2_din,
-				uart2_dout,
-				uart2_irq,
-				rrx,
-				ign_rtx,
-				rcts,
-				ign_rrts,
-				rdsr,
-				rdtr,
-				'0',
-				'0'
-	);
+--	uart2: uart_shell 
+--    Port map ( 
+--				phi2_int,
+--				qclk,
+--				rwb,
+--				uart_nres,
+--				uart2_sel,
+--				A(2 downto 0),
+--				uart2_din,
+--				uart2_dout,
+--				uart2_irq,
+--				rrx,
+--				ign_rtx,
+--				rcts,
+--				ign_rrts,
+--				rdsr,
+--				rdtr,
+--				'0',
+--				'0'
+--	);
+
+	ltx <= '1';
+	ldtr <= '1';
+	rdtr <= '1';
+	lrts <= '1';
 
 	uart2_din <= D_in;
 	
@@ -727,7 +773,7 @@ begin
 
 	ieeedir_c: ieeedir
 	port map(
-		phi2,
+		phi2_int,
 		nres,
 		not(dio),
 		atn,
@@ -755,4 +801,3 @@ begin
 	nbe <= nbe_out;
 	
 end Behavioral;
-

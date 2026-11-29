@@ -14,8 +14,7 @@
 -- taken from https://github.com/Rhialto/MegaPET/blob/rhialto/CORE/PET2001_MiSTer/rtl/via6522.vhd
 -- on 20260318
 --
--- Note: due to the different setup, no fast clock with clock-enable signals
--- are available, only phi2 directly. The design has been adapted accordingly
+-- Note. reworked in major parts
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -25,19 +24,14 @@ use ieee.std_logic_unsigned.all;
 
 entity via6522 is
 port (
---    clock       : in  std_logic;
---    rising      : in  std_logic;
---    falling     : in  std_logic;
-	 phi2			 : in  std_logic;
-    reset       : in  std_logic;
+		phi2			 : in  std_logic;
+		reset       : in  std_logic;
     
     addr        : in  std_logic_vector(3 downto 0);
     wen         : in  std_logic;
     ren         : in  std_logic;
     data_in     : in  std_logic_vector(7 downto 0);
     data_out    : out std_logic_vector(7 downto 0);
-
---    phi2_ref    : out std_logic;
 
     -- pio --
     port_a_o    : out std_logic_vector(7 downto 0);
@@ -94,11 +88,11 @@ architecture viasim of via6522 is
     signal irq_out       : std_logic;
     
     signal timer_a_latch : std_logic_vector(15 downto 0) := latch_reset_pattern;
-    signal timer_b_latch : std_logic_vector(15 downto 0) := latch_reset_pattern;
+    signal timer_b_latch : std_logic_vector(7 downto 0) := latch_reset_pattern(7 downto 0);
     signal timer_a_count : std_logic_vector(15 downto 0) := latch_reset_pattern;
     signal timer_b_count : std_logic_vector(15 downto 0) := latch_reset_pattern;
     signal timer_a_out   : std_logic;
-    signal timer_b_tick  : std_logic;
+    signal timer_b_sr_tick : std_logic := '0';
                          
     signal acr, pcr      : std_logic_vector(7 downto 0) := X"00";
     signal shift_reg     : std_logic_vector(7 downto 0) := X"00";
@@ -109,8 +103,11 @@ architecture viasim of via6522 is
     signal cb1_o_int     : std_logic;
     signal cb2_t_int     : std_logic;
     signal cb2_o_int     : std_logic;
+	 signal ser_dbg		 : std_logic;
 	 
-	 signal sr_uses_t2    : std_logic;
+    signal serial_event_sig : std_logic := '0';
+    signal timer_b_event_sig : std_logic := '0';
+    signal timer_a_event_sig : std_logic := '0';
 
     alias  ca2_event     : std_logic is irq_events(0);
     alias  ca1_event     : std_logic is irq_events(1);
@@ -128,8 +125,9 @@ architecture viasim of via6522 is
     alias  timer_b_clr_strobe  : std_logic is irq_clr_strobe(5);
     alias  timer_a_clr_strobe  : std_logic is irq_clr_strobe(6);
 
-    alias  ca1_irq_flag      : std_logic is irq_flags(1);
-    alias  cb1_irq_flag      : std_logic is irq_flags(5);
+    alias  ca1_irq_flag      	: std_logic is irq_flags(1);
+    alias  cb1_irq_flag      	: std_logic is irq_flags(5);
+	 alias  ser_irq_flag			: std_logic is irq_flags(2);
 
     alias tmr_a_output_en   : std_logic is acr(7);
     alias tmr_a_freerun     : std_logic is acr(6);
@@ -154,7 +152,6 @@ architecture viasim of via6522 is
     
     signal ira, irb         : std_logic_vector(7 downto 0) := (others => '0');
 
-    signal write_t1c_l      : std_logic;
     signal write_t1c_h      : std_logic;
     signal write_t2c_h      : std_logic;
 
@@ -171,11 +168,59 @@ architecture viasim of via6522 is
     signal ca2_pulse_o      : std_logic;
     signal cb2_handshake_o  : std_logic;
     signal cb2_pulse_o      : std_logic;
+
+    component via6522_tmr_a is
+    port (
+		  phi2			  : in  std_logic;
+        reset          : in  std_logic;
+        acr            : in  std_logic_vector(7 downto 0);
+        data_in        : in  std_logic_vector(7 downto 0);
+        write_t1c_h    : in  std_logic;
+        timer_a_latch  : in  std_logic_vector(15 downto 0);
+        timer_a_count  : out std_logic_vector(15 downto 0);
+        timer_a_out    : out std_logic;
+        timer_a_event  : out std_logic);
+    end component;
+
+    component via6522_tmr_b is
+    port (
+		  phi2				: in  std_logic;
+        reset           : in  std_logic;
+        acr             : in  std_logic_vector(7 downto 0);
+        port_b_i        : in  std_logic_vector(7 downto 0);
+        write_t2c_h     : in  std_logic;
+        last_data       : in  std_logic_vector(7 downto 0);
+        timer_b_latch   : in  std_logic_vector(7 downto 0);
+        timer_b_count   : out std_logic_vector(15 downto 0);
+        timer_b_event   : out std_logic;
+        timer_b_sr_tick : out std_logic);
+    end component;
+
+    component via6522_ser is
+    port (
+		  phi2				: in  std_logic;
+        reset           : in  std_logic;
+        acr             : in  std_logic_vector(4 downto 2);
+        ser_irq_flag     : in  std_logic;
+        addr            : in  std_logic_vector(3 downto 0);
+        wen             : in  std_logic;
+        ren             : in  std_logic;
+        data_in         : in  std_logic_vector(7 downto 0);
+        cb1_in          : in  std_logic;
+        cb2_in          : in  std_logic;
+        timer_b_sr_tick : in  std_logic;
+        shift_reg       : out std_logic_vector(7 downto 0);
+        serial_event    : out std_logic;
+        serport_en      : out std_logic;
+        cb2_o     	   : out std_logic;
+        cb1_t  	      : out std_logic;
+        cb1_o	         : out std_logic;
+		  ser_dbg			: out std_logic);
+    end component;
+
 begin
     irq <= irq_out;
     
-	 -- TODO verify
-    write_t1c_l <= '1' when (addr = X"4" or addr = x"6") and wen='1' else '0'; --and falling = '1' else '0';
     write_t1c_h <= '1' when addr = X"5" and wen='1' else '0'; --and falling = '1' else '0';
     write_t2c_h <= '1' when addr = X"9" and wen='1' else '0'; --and falling = '1' else '0';
 
@@ -183,12 +228,10 @@ begin
     ca2_event <= (ca2_d1 xor ca2_d2) and (ca2_d2 xor ca2_edge_select);
     cb1_event <= (cb1_d1 xor cb1_d2) and (cb1_d2 xor cb1_edge_select);
     cb2_event <= (cb2_d1 xor cb2_d2) and (cb2_d2 xor cb2_edge_select);
-
-	 -- CB1 pos/neg edge detector, used in shift register
-	 cb1_pos <= '1' when (cb1_d1 = '0' and cb1_d2 = '1') else '0';
-	 cb1_neg <= '1' when (cb1_d1 = '1' and cb1_d2 = '0') else '0';
+    serial_event <= serial_event_sig;
+    timer_b_event <= timer_b_event_sig;
+    timer_a_event <= timer_a_event_sig;
 	 
-    ca2_t <= ca2_is_output;
     cb2_t_int <= cb2_is_output when serport_en='0' else shift_dir;
     cb2_o_int <= hs_cb2_o      when serport_en='0' else ser_cb2_o;
 
@@ -197,6 +240,7 @@ begin
     cb2_t <= cb2_t_int;
     cb2_o <= cb2_o_int;
 
+    ca2_t <= ca2_is_output;
     with ca2_out_mode select ca2_o <= 
         ca2_handshake_o when "00",
         ca2_pulse_o     when "01",
@@ -219,17 +263,31 @@ begin
     end process;
 
 
-    process(phi2, ren, wen, irq_events, addr, pio_i, acr, irb, ira, 
-				timer_a_out, timer_a_count, timer_a_latch, timer_b_count, timer_b_latch,
-				shift_reg, pcr, irq_out, irq_mask, irq_flags, irq_clr_strobe, reset)
+    process(phi2, reset, ca1_i, ca2_i, cb1_i, cb2_i, cb1_t_int, cb1_o_int,
+				addr, acr, irq_flags, pio_i)
     begin
-			if (falling_edge(phi2)) then 
             if reset='1' then
                 -- Reset avoids packing into shift register
                 ca1_c  <= '1';
                 ca2_c  <= '1';
                 cb1_c  <= '1';
                 cb2_c  <= '1';
+				else
+					-- CA1/CA2/CB1/CB2 edge detect flipflops
+					ca1_c <= To_X01(ca1_i);
+					ca2_c <= To_X01(ca2_i);
+					if (cb1_t_int = '1') then
+						-- shift register output and internal clock
+						cb1_c <= cb1_o_int;
+					else
+						cb1_c <= To_X01(cb1_i);
+					end if;
+					cb2_c <= To_X01(cb2_i);
+				end if;
+				
+			if (falling_edge(phi2)) then 
+            if reset='1' then
+                -- Reset avoids packing into shift register
                 ca1_d1 <= '1';
                 ca2_d1 <= '1';
                 cb1_d1 <= '1';
@@ -239,16 +297,6 @@ begin
                 cb1_d2 <= '1';
                 cb2_d2 <= '1';
 				else
-					-- CA1/CA2/CB1/CB2 edge detect flipflops
-					ca1_c <= To_X01(ca1_i);
-					ca2_c <= To_X01(ca2_i);
-					if (acr(4) = '1') then
-						-- shift register output
-						cb1_c <= cb1_o_int;
-					else
-						cb1_c <= To_X01(cb1_i);
-					end if;
-					cb2_c <= To_X01(cb2_i);
 
 					ca1_d1 <= ca1_c;
 					ca2_d1 <= ca2_c;
@@ -260,20 +308,17 @@ begin
 					cb1_d2 <= cb1_d1;
 					cb2_d2 <= cb2_d1;
 
-					-- input registers
-					port_a_c <= port_a_i;
-					port_b_c <= port_b_i;
 				end if;
 			end if;
 			
 			if (rising_edge(phi2)) then 
             -- input latch emulation
             if pa_latch_en = '0' or ca1_irq_flag = '0' then
-                ira <= port_a_c;
+                ira <= port_a_i;
             end if;
             
             if pb_latch_en = '0' or cb1_irq_flag = '0' then
-                irb <= port_b_c;
+                irb <= port_b_i;
             end if;            
 			end if;
 
@@ -331,7 +376,7 @@ begin
                 cb2_handshake_o <= '1';
                 cb2_pulse_o     <= '1';
                 timer_a_latch  <= latch_reset_pattern;
-                timer_b_latch  <= latch_reset_pattern;
+                timer_b_latch  <= latch_reset_pattern(7 downto 0);
 					 
 				elsif wen='1' then
             -- Writes --
@@ -400,12 +445,20 @@ begin
             case addr is
             when X"0" => -- ORB
                 --Port B reads its own output register for pins set to output.
+					if pb_latch_en = '0' or cb1_irq_flag = '0' then
+                data_out <= (pio_i.prb and pio_i.ddrb) or (port_b_i and not pio_i.ddrb);
+					else 
                 data_out <= (pio_i.prb and pio_i.ddrb) or (irb and not pio_i.ddrb);
+					end if;
                 if tmr_a_output_en='1' then
                     data_out(7) <= timer_a_out;
                 end if;
             when X"1" => -- ORA
+					if pa_latch_en = '0' or ca1_irq_flag = '0' then
+                data_out <= port_a_i;
+					else
                 data_out <= ira;
+					end if;
             when X"2" => -- DDRB
                 data_out <= pio_i.ddrb;
             when X"3" => -- DDRA
@@ -433,7 +486,11 @@ begin
             when X"E" => -- IER
                 data_out <= '0' & irq_mask;
             when X"F" => -- ORA
+					if pa_latch_en = '0' or ca1_irq_flag = '0' then
+                data_out <= port_a_i;
+					else
                 data_out <= ira;
+					end if;
             when others =>
                 null;
             end case;
@@ -503,463 +560,68 @@ begin
 
     -- PIO Out select --
     port_a_o             <= pio_i.pra;
-    port_b_o(6 downto 0) <= pio_i.prb(6 downto 0);    
-    port_b_o(7) <= pio_i.prb(7) when tmr_a_output_en='0' else timer_a_out;
-    
     port_a_t             <= pio_i.ddra;
-    port_b_t(6 downto 0) <= pio_i.ddrb(6 downto 0);
+	 
+    port_b_o(4 downto 0) <= pio_i.prb(4 downto 0);    
+    port_b_o(5) 			 <= pio_i.prb(5);    
+    port_b_o(6)			 <= pio_i.prb(6);    
+    port_b_o(7) <= pio_i.prb(7) when tmr_a_output_en='0' else timer_a_out;
+
+    port_b_t(4 downto 0) <= pio_i.ddrb(4 downto 0);
+    port_b_t(5) 			 <= pio_i.ddrb(5);
+    port_b_t(6)			 <= pio_i.ddrb(6);
     port_b_t(7)          <= pio_i.ddrb(7) or tmr_a_output_en;
-    
+  
+	-- debug
+--	port_b_t(5) 			 <= '1';
+--	port_b_o(5)				 <= ser_dbg; --cb2_i; --cb1_i; --cb1_t_int;
 
     -- Timer A
-    tmr_a: block
-		  signal timer_a_input_latch   : std_logic_vector(7 downto 0);
-		  signal timer_a_write_t1c_h   : std_logic;	-- half cycle after actual write
-        signal timer_a_reload        : std_logic;
-        signal timer_a_reload_d      : std_logic;
-        signal timer_a_toggle        : std_logic;
-        signal timer_a_may_interrupt : std_logic;
-    begin
-        process(phi2, reset, data_in, write_t1c_h, timer_a_reload, timer_a_reload_d, timer_a_count, timer_a_write_t1c_h)
-        begin
-				-- note must be at falling edge, as write_t1c_l & data_in are directly coming from the CPU
-				if (falling_edge(phi2)) then
-                if reset='1' then
-                    timer_a_toggle <= '1';
-					 elsif write_t1c_h = '1' then
-                    timer_a_toggle <= not tmr_a_output_en;
-                elsif timer_a_event = '1' and tmr_a_output_en = '1' then
-                    timer_a_toggle <= not timer_a_toggle;
-                end if;
+    tmr_a: via6522_tmr_a
+    port map (
+		  phi2 => phi2,
+        reset => reset,
+        acr => acr,
+        data_in => data_in,
+        write_t1c_h => write_t1c_h,
+        timer_a_latch => timer_a_latch,
+        timer_a_count => timer_a_count,
+        timer_a_out => timer_a_out,
+        timer_a_event => timer_a_event_sig);
 
-					 -- from 6522 dissection, data is latched at falling phi2, and only used in following half-cycle
-					 if (write_t1c_h = '1') then
-					     timer_a_input_latch <= data_in;
-					     timer_a_write_t1c_h <= '1';
-				    else
-					     timer_a_write_t1c_h <= '0';
-					 end if;
-				end if;
-				
-				if (rising_edge(phi2)) then
-				
-                -- always count, or load
-                if reset='1' then
-                    timer_a_may_interrupt <= '0';
-                    timer_a_count  <= latch_reset_pattern;
-						  
-                elsif timer_a_write_t1c_h = '1' then
-						  -- write t1 counter high
-                    timer_a_may_interrupt <= '1';
-                    timer_a_count  <= timer_a_input_latch & timer_a_latch(7 downto 0);
-
-                elsif timer_a_reload_d = '1' then
-						  -- reload the timer
-                    timer_a_count  <= timer_a_latch;
-                    timer_a_may_interrupt <= timer_a_may_interrupt and tmr_a_freerun;
-						  
-                else
-                    --Timer coutinues to count in both free run and one shot.                        
-                    timer_a_count <= timer_a_count - X"0001";
-                end if;                    
-					 
-					 if (timer_a_reload = '1' and timer_a_may_interrupt = '1') then 
-						  timer_a_event <= '1';
-					 else
-						  timer_a_event <= '0';
-					 end if;					 
-            end if;
-                
-            if falling_edge(phi2) then
-                if reset='1' then
-                    timer_a_reload <= '0';
-					 else
-                    timer_a_reload <= '0';
-                    if timer_a_count = X"0000" then
-                        -- generate an event if we were triggered
-                        timer_a_reload <= '1';
-                    end if;
-					 end if;
-					 
-					 timer_a_reload_d <= timer_a_reload and not(timer_a_write_t1c_h);
-					 
-            end if;
-				
-        end process;
-
-        timer_a_out   <= timer_a_toggle;
-		  
-    end block tmr_a;
-    
     -- Timer B
-    tmr_b: block
-		  signal timer_b_input_latch   : std_logic_vector(7 downto 0);
-		  signal timer_b_write_t2c_h   : std_logic;	-- half cycle after actual write
-        signal timer_b_reload        : std_logic;
-        signal timer_b_reload_d      : std_logic;
-        signal timer_b_oneshot_trig  : std_logic;
-        signal timer_b_timeout       : std_logic;
-        signal pb6_c, pb6_d          : std_logic;
-		  signal timer_b_decrement		 : std_logic;
-    begin
-        process(phi2, write_t2c_h, timer_b_latch, data_in, reset, timer_b_input_latch, timer_b_write_t2c_h, timer_b_reload, timer_b_reload_d)
-        begin
+    tmr_b: via6522_tmr_b
+    port map (
+		  phi2 => phi2,
+        reset => reset,
+        acr => acr,
+        port_b_i => port_b_i,
+        write_t2c_h => write_t2c_h,
+        last_data => last_data,
+        timer_b_latch => timer_b_latch,
+        timer_b_count => timer_b_count,
+        timer_b_event => timer_b_event_sig,
+        timer_b_sr_tick => timer_b_sr_tick);
 
-				-- "the pulse must be low on the leading edge of phi2"
-            if (rising_edge(phi2)) then
-                pb6_c <= To_X01(port_b_i(6));
-                pb6_d <= pb6_c;
-            end if;
-            
-				if (falling_edge(phi2)) then
-					 if (write_t2c_h = '1') then
-						 timer_b_input_latch <= data_in;
-						 timer_b_write_t2c_h <= '1';
-					 else
-						 timer_b_write_t2c_h <= '0';
-					 end if;
-				end if;
+    ser: via6522_ser
+    port map (
+		  phi2 => phi2,
+        reset => reset,
+        acr => acr(4 downto 2),
+        ser_irq_flag => ser_irq_flag,
+        addr => addr,
+        wen => wen,
+        ren => ren,
+        data_in => data_in,
+        cb1_in => cb1_c,
+        cb2_in => cb2_c,
+        timer_b_sr_tick => timer_b_sr_tick,
+        shift_reg => shift_reg,
+        serial_event => serial_event_sig,
+        serport_en => serport_en,
+        cb2_o => ser_cb2_o,
+        cb1_t => cb1_t_int,
+        cb1_o => cb1_o_int,
+		  ser_dbg => ser_dbg);
 
-            if falling_edge(phi2) then
-                if reset='1' then
-                    timer_b_reload <= '0';
-					 else
-                    timer_b_reload <= '0';
-                    if ((shift_mode_control = "001" 
-									or shift_mode_control = "101"
-									or shift_mode_control = "100")
-									and (timer_b_count(7 downto 0) = X"00")) then
-						      if timer_b_count(7 downto 0) = X"00" then
-								    -- generate an event if we were triggered
-								    timer_b_reload <= '1';
-                        end if;
-						  else
-						      if timer_b_count = X"0000" then
-								    -- generate an event if we were triggered
-								    timer_b_reload <= '1';
-                        end if;
-                    end if;
-					 end if;
-					 timer_b_reload_d <= timer_b_reload and not(timer_b_write_t2c_h);					 
-            end if;
-				
-            if (falling_edge(phi2)) then
-					 timer_b_decrement <= '0';
-
-                if tmr_b_count_mode = '1' then
-                    if (pb6_d='1' and pb6_c='0') then
-                         timer_b_decrement <= '1';
-                    end if;
-                else -- one shot or used for shift register
-                    timer_b_decrement <= '1';
-                end if;    
-            end if;        
-				
-            if (rising_edge(phi2)) then
-                timer_b_timeout <= '0';
-                timer_b_tick  <= '0';
-					 
-                if reset='1' then
-                    timer_b_count  <= latch_reset_pattern;
-                    timer_b_oneshot_trig <= '0';                    
-
-                elsif timer_b_write_t2c_h = '1' then
-						  -- write to T2 counter is on falling phi2
-                    timer_b_count <= timer_b_input_latch & timer_b_latch(7 downto 0);
-                    timer_b_oneshot_trig <= '1';
-
-                elsif timer_b_decrement = '1' then
-                    if timer_b_reload_d = '1' then
-								if ((shift_mode_control = "001" 
-									or shift_mode_control = "101"
-									or shift_mode_control = "100")
-									) then
-									
-									-- shift modes only re-load lower 8 bits
-									timer_b_tick <= '1';
-									--timer_b_count <= x"00" & timer_b_latch(7 downto 0);
-									timer_b_count(7 downto 0) <= timer_b_latch(7 downto 0);
-									
-                        elsif timer_b_oneshot_trig = '1' then
-									 -- end of timing if one-shot only
-                            timer_b_oneshot_trig <= '0';
-                            timer_b_timeout <= '1';
-									 timer_b_count <= timer_b_count - X"0001";
-                        end if;
-							else
-								timer_b_count <= timer_b_count - X"0001";
-							end if;
-                end if;
-            end if;
-        end process;
-
- 		  timer_b_event <= timer_b_timeout;
-
-    end block tmr_b;
-    
-    ser: block
-		signal sr_running					: std_logic;
-		signal sr_shift					: std_logic;
-		
-		signal sr_uses_phi2				: std_logic;
-		signal sr_uses_ext_clk			: std_logic;
-		signal sr_disabled				: std_logic;
-		signal sr_is_output				: std_logic;
-		
-		signal sr_toggle_clk_output	: std_logic;
-		signal sr_toggle_clk_output_d	: std_logic;
-		signal sr_cb1_q					: std_logic;
-		
-		signal ifr2							: std_logic;
-		signal sr_wr						: std_logic;
-		signal sr_rd						: std_logic;
-		
-		signal sr_bit_cnt					: integer range 0 to 8;
-		signal sr_last_bit				: std_logic;
-		
-        signal trigger_serial: std_logic;
-        signal trigger_serial_d: std_logic;
-        signal shift_clock_d : std_logic;
-        signal shift_clock   : std_logic;
-        signal shift_tick_r  : std_logic;
-        signal shift_tick_f  : std_logic;
-        signal shift_timer_tick : std_logic;
-        signal bit_cnt       : integer range 0 to 7;
-        signal shift_pulse   : std_logic;
-    begin
-	 
-		sr_uses_t2 <= '1' when acr(4 downto 2) = "100" or acr(3 downto 2) = "01"
-							else '0';
-		sr_uses_phi2 <= not(acr(2)) and acr(3);
-		sr_uses_ext_clk <= acr(2) and acr(3);
-		sr_disabled <= not(acr(2)) and not(acr(3)) and not(acr(4));
-		sr_is_output <= acr(4);
-		
-		ifr2 <= irq_flags(2);
-      sr_wr <= '1' when wen='1' and addr=x"A" else '0';
-      sr_rd <= '1' when ren='1' and addr=x"A" else '0';
-
-		-- input except when using as shift clock output
-		cb1_t_int <= '0' when sr_disabled = '1' or sr_uses_ext_clk = '1' else '1';
-		serport_en <= not(sr_disabled);
-		cb1_o_int <= sr_cb1_q;
-
-		sr_control: process(phi2, sr_uses_t2, sr_disabled, ifr2, sr_toggle_clk_output, timer_b_tick, sr_running, sr_wr, sr_rd)
-		begin
-			if (falling_edge(phi2)) then
-				sr_toggle_clk_output <= '0';
-				if (sr_disabled = '0'
-					and ifr2 = '0'
-					) then		
-					if (sr_uses_phi2 = '1') then
-						sr_toggle_clk_output <= '1';
-					elsif (sr_uses_t2 = '1') then
-						sr_toggle_clk_output <= timer_b_tick;
-					end if;
-				end if;
-			end if;
-			
-			if (rising_edge(phi2)) then
-				sr_toggle_clk_output_d <= sr_toggle_clk_output;
-			end if;
-			
-			if (falling_edge(phi2)) then
-				if (sr_running = '0') then
-					sr_cb1_q <= '1';
-				elsif (sr_toggle_clk_output_d = '1') then
-					sr_cb1_q <= not(sr_cb1_q);
-				end if;
-			end if;		
-
-			--sr_running needs to be available at falling edge already after ifr2 has been set on rising edge
---			if (falling_edge(phi2)) then
-				if (sr_wr = '1' or sr_rd = '1') then
-					sr_running <= '1';
-				elsif (ifr2 = '1' or sr_disabled = '1') then
-					sr_running <= '0';
-				end if;
---			end if;
-			
-			if (falling_edge(phi2)) then
-				if (ifr2 = '1') then
-					sr_shift <= '0';
-				elsif (sr_wr = '1') then
-					sr_shift <= '0';
-				else
-					if (sr_is_output = '1') then
-						sr_shift <= cb1_neg;
-					else
-						sr_shift <= cb1_pos;
-					end if;
-				end if;
-			end if;
-			
-			if (falling_edge(phi2)) then
-				if (sr_running = '0') then
-					sr_bit_cnt <= 8;
-				elsif (sr_shift = '1' and sr_bit_cnt /= 0) then
-					sr_bit_cnt <= sr_bit_cnt - 1;
-				end if;
-				
-				-- serial_event = s_ifr2, is set on falling edge
-				-- irf2 is then set on rising edge
-				-- and evaluated for sr_running on falling edge
-				serial_event <= '0';
-				if (sr_bit_cnt = 0 and serial_event = '0') then
-					sr_last_bit <= '1';
-					if (sr_cb1_q = '1' or sr_uses_ext_clk = '1') then
-						serial_event <= '1';
-					end if;
-				else
-					sr_last_bit <= '0';
-				end if;
-			end if;
-				
-		end process;
-
-		sr: process(phi2, reset, data_in, shift_reg, cb2_d1)
-		begin
-			if (falling_edge(phi2)) then
-				if reset = '1' then
-					shift_reg <= X"FF";
-				else
-					if wen = '1' and addr = X"A" then
-						shift_reg <= data_in;
-					elsif sr_shift = '1' then
-						if (sr_is_output = '1') then
-							shift_reg <= shift_reg(6 downto 0) & shift_reg(7);
-						else
-							shift_reg <= shift_reg(6 downto 0) & cb2_d1;
-						end if;
-					end if;
-				end if;
-				
-				-- SR_Out latch
-				ser_cb2_o <= shift_reg(7);
-			end if;			
-		end process;
-
---        process(shift_active, timer_b_tick, shift_clk_sel, shift_clock, shift_clock_d, shift_timer_tick)
---        begin
---            case shift_clk_sel is
---            when "10" =>
---                shift_pulse <= '1';
---                
---            when "00"|"01" =>
---                shift_pulse <= shift_timer_tick;
---            
---            when others =>
---                shift_pulse <= shift_clock and not shift_clock_d;
---            end case;
---
---            if shift_mode_control = "000" then
---					 if shift_active = '0' then
---                -- Mode 0 still loads the shift register to external pulse (MMBEEB SD-Card interface uses this)
---                    shift_pulse <= shift_clock and not shift_clock_d;
---                end if;
---            end if;
---
---        end process;
-
-
---        process(phi2, reset)
---        begin
---					 if (rising_edge(phi2)) then
---					  
---                    if shift_active='0' then
---                        if shift_mode_control = "000" then
---                            shift_clock <= cb1_d1;
---                        else
---                            shift_clock <= '1';
---                        end if;
---                    elsif shift_clk_sel = "11" then
---                        shift_clock <= cb1_d1;
---                    elsif shift_pulse = '1' then
---                        shift_clock <= not shift_clock;
---                    end if;
---
---                    shift_clock_d <= shift_clock;
---
---                end if;
---
---                if (falling_edge(phi2)) then
---                    shift_timer_tick <= timer_b_tick;
---                end if;
---
---                if reset = '1' then
---                    shift_clock <= '1';
---                    shift_clock_d <= '1';
---                end if;
---        end process;
-
---        cb1_t_int <= '0' when shift_clk_sel="11" else serport_en;
-
---        serport_en <= shift_dir or shift_clk_sel(1) or shift_clk_sel(0);
-        trigger_serial <= '1' when (ren='1' or wen='1') and addr=x"A" else '0';
-        shift_tick_r <= not shift_clock_d and shift_clock;
-        shift_tick_f <= shift_clock_d and not shift_clock;
-
---		  -- writing to the shift register (Reg 10)
---        process(phi2, reset)
---        begin
---            if (falling_edge(phi2)) then
---                if reset = '1' then
---                    shift_reg <= X"FF";
---                else
---                    if wen = '1' and addr = X"A" then
---                        shift_reg <= data_in;
---                    elsif shift_dir='1' and shift_tick_f = '1' then -- output
---                        shift_reg <= shift_reg(6 downto 0) & shift_reg(7);
---                    elsif shift_dir='0' and shift_tick_r = '1' then -- input
---                        shift_reg <= shift_reg(6 downto 0) & cb2_d1;
---                    end if;
---                end if;
---            end if;
---        end process;        
-
---		  s_ev: process(phi2)
---		  begin
---				if (rising_edge(phi2)) then
---					serial_event <= '0';
---					if (shift_tick_r = '1' and shift_active = '0' and serport_en = '1') then
---						serial_event <= '1';
---					end if;
---				end if;
---        end process;
-
---        process(phi2, reset)
---        begin
---            if (falling_edge(phi2)) then
---                if reset='1' then
---                    shift_active <= '0';
---                    bit_cnt      <= 0;
---                else
---						  if (trigger_serial = '1' and shift_mode_control = "101") then
---								trigger_serial_d <= '1';
---						  end if;
---                    if shift_active = '0' and shift_mode_control /= "000" then
---								-- accessing shift register
---                        if ((trigger_serial_d = '1' and shift_mode_control = "101" and shift_pulse = '1')
---									or (trigger_serial = '1' and shift_mode_control /= "101")
---									) then
---                            bit_cnt      <= 7;
---                            shift_active <= '1';
---									 trigger_serial_d <= '0';
---                        end if;
---                    else -- we're active
---                        if shift_clk_sel = "00" then
---                            shift_active <= shift_dir; -- when '1' we're active, but for mode 000 we go inactive.
---                        elsif shift_pulse = '1' and shift_clock = '1' then
---                            if bit_cnt = 0 then
---                                shift_active <= '0';
---                            else
---                                bit_cnt <= bit_cnt - 1;
---                            end if;
---                        end if;                            
---                    end if;
---                end if;
---            end if;
---        end process;                
-    end block ser;
 end viasim;
-

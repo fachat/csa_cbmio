@@ -2,14 +2,14 @@
 
 # bus
 
-# needs to be fixed - phi2 needs to be at a GCLK pin!
-#net phi2 			loc=p23 | iostandard=lvttl;
+# phi2 is on a GCLK pin!
 # required due to UART's use with too many non-clock resources
-net phi2 			loc=p23 | iostandard=lvttl | CLOCK_DEDICATED_ROUTE=false;
+net phi2 			loc=p23 | iostandard=lvttl;
+net phi2				bufg=clk | PERIOD=1000;
+net phi2				clock_dedicated_route = false;
 
-inst "phi2" bufg=clk;
-# required as uart has too many inputs depending on it
-PIN "phi2_BUFGP/BUFG.O" CLOCK_DEDICATED_ROUTE = FALSE;
+#INST "phi2_bufg" LOC = BUFGMUX_X2Y10;
+#INST "phi2_ibufg_bufg.o" LOC = BUFGMUX_X2Y11;
 
 net rwb				loc=p2 | iostandard=lvcmos33;
 net niosel			loc=p5 | iostandard=lvcmos33;
@@ -138,6 +138,4 @@ net up<10>			loc=p138	 | iostandard=lvttl;
 net up<11>			loc=p137	 | iostandard=lvttl;
 net up<12>			loc=p62	 | iostandard=lvttl;
 net up<13>			loc=p69	 | iostandard=lvttl | pullup;
-
-
 
