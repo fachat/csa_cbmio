@@ -31,6 +31,8 @@ end via6522_ser;
 
 architecture rtl of via6522_ser is
 
+		alias shift_mode_control : std_logic_vector(2 downto 0) is acr(4 downto 2);
+		
 		signal t2l_ufl			: std_logic;
 		signal asel_sr			: std_logic;
 		signal sr_in			: std_logic;
@@ -68,16 +70,16 @@ begin
 	 
 	 -- cb2_o_int is the shift register output. si_cb2 input
 	 -- when in output mode, shift register output feeds back into the input
-    sr_in <= cb2_o_int when acr(4) = '1' else cb2_in;
+    sr_in <= cb2_o_int when shift_mode_control(2) = '1' else cb2_in;
 
-	 serport_en <= acr(4);
+	 serport_en <= shift_mode_control(2);
 	 
 	 serial_event <= sflag_o(1);
 	 we <= wen;
 	 rd <= ren;
 	 
-	 cb1_t <= '0' when acr(4 downto 2) = "000" 		-- input when off
-					else '0' when acr(3 downto 2) = "11"	-- input when under external clock
+	 cb1_t <= '0' when shift_mode_control = "000" 		-- input when off
+					else '0' when shift_mode_control(1 downto 0) = "11"	-- input when under external clock
 					else '1';										-- else output
 					
 	 -- note that the output follows sclk_next via transparent latch, 
@@ -89,28 +91,28 @@ begin
 	 t2l_ufl <= timer_b_sr_tick;
 
 	 -- resetting / setting the interrupt flag?
-    process (sr_done, acr, sclo_cb1, rd, we, asel_sr, sr, sr_latch)
+    process (sr_done, shift_mode_control, sclo_cb1, rd, we, asel_sr, sr, sr_latch)
     begin
         sflag_o(1) <= '0';
-        if sr_done = '1' and acr(4 downto 2) /= "100"
-           and (acr(3 downto 2) = "11" or sclo_cb1 = '1') then
+        if sr_done = '1' and shift_mode_control /= "100"
+           and (shift_mode_control(1 downto 0) = "11" or sclo_cb1 = '1') then
             sflag_o(1) <= '1';
         end if;
         sflag_o(0) <= (rd or we) and asel_sr;
     end process;
 
-	 cb1_edge <= cb1_l3 and not(cb1_l2) when acr(4) = '1'
+	 cb1_edge <= cb1_l3 and not(cb1_l2) when shift_mode_control(2) = '1'
 				else cb1_l2 and not(cb1_l3);
 
 	 sclk_next <= sclk_latch or not sr_run;
 				
-    process (phi2, acr, cb1_prev, cb1_in, cb1_l2)
+    process (phi2, shift_mode_control, cb1_prev, cb1_in, cb1_l2)
     begin
 		-- sr_run (falling): set when SR is read or written to
 		if (falling_edge(phi2)) then
             if (rd = '1' or we = '1') and asel_sr = '1' then
                 sr_run <= '1';
-            elsif acr(4 downto 2) = "000" or ser_irq_flag = '1' then
+            elsif shift_mode_control = "000" or ser_irq_flag = '1' then
                 sr_run <= '0';
             end if;
 		end if;
@@ -152,7 +154,7 @@ begin
 						  -- shifts bit 7 into bit 0 via CB2. But as we use 
 						  -- registers, we cannot take the detour via CB2, which
 						  -- would constitute a 9th bit
-						  if (acr(4) = '0') then
+						  if (shift_mode_control(2) = '0') then
 								sr_latch(0) <= sr_in;
 						  else
 								sr_latch(0) <= sr(7);
@@ -184,9 +186,9 @@ begin
 			 -- falling
 			 -- <- t2_ufl (rising)
 			 -- -> sclk_toggle (falling)
-          if ((acr(4 downto 2) = "100" or acr(3 downto 2) = "01")
+          if ((shift_mode_control = "100" or shift_mode_control(1 downto 0) = "01")
                 and t2l_ufl = '1')
-               or (acr(3 downto 2) = "10") then
+               or (shift_mode_control(1 downto 0) = "10") then
               sclk_toggle <= not ser_irq_flag;
           else
               sclk_toggle <= '0';

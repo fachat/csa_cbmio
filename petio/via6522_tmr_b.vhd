@@ -49,7 +49,6 @@ begin
     timer_b_sr_tick <= t2l_ufl_reg;
 
     t2l_load <= '1' when (t2l_ufl_prev = '1' and (shift_mode_control = "100" or shift_mode_control(1 downto 0) = "01")) or w_t2c_h = '1' else '0';
-    --t2_count_next <= (t2_count_prev - 1) when t2_cin = '1' else t2_count_prev;
 
     process(phi2)
         variable t2_pb6_sampled : std_logic;
@@ -141,7 +140,6 @@ begin
 				t2_cin <= '0';
 				t2_count_prev <= latch_reset_pattern;
 				t2l_ufl_prev <= '0';
---				t2l_load <= '0';
 			else
             if (acr(5) = '0' or t2_pb6_fall = '1') then
                 t2_cin <= '1';
@@ -151,16 +149,6 @@ begin
 					 t2_count_next <= t2_count;
             end if;
 
---				if (write_t2c_h = '1'
---						or (t2l_ufl_reg = '1' 
---							and (shift_mode_control = "100" or shift_mode_control(1 downto 0) = "01")
---						)
---					) then
---					t2l_load <= '1';
---				else
---					t2l_load <= '0';
---				end if;
-				
             t2_count_prev <= t2_count;
             t2l_ufl_prev  <= t2l_ufl_reg;
 			end if;
@@ -201,7 +189,6 @@ begin
 				-- w_t2c_h is set at falling edge, s_t2_prev is set at rising edge
 				if w_t2c_h = '1' then
 					t2_run <= '1';
---				elsif s_t2_prev = '1' then
 				elsif s_t2 = '1' then
 					t2_run <= '0';
 				end if;
