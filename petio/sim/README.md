@@ -5,6 +5,8 @@ This folder provides cycle-driven GHDL testbenches for:
 - `via6522`
 - `pia6520`
 - `uart_shell`
+- `pca9665_master` (master byte and buffered transfers)
+- `Shell` I²C address decode and pin integration
 - `Shell` (with a cycle-exact 6502 CPU model)
 
 ## Script format
@@ -36,6 +38,8 @@ From `/home/runner/work/csa_cbmio/csa_cbmio/petio/sim`:
 - `make via`
 - `make pia`
 - `make uart`
+- `make pca9665`
+- `make shell_i2c`
 - `make shell_cpu ROM=path/to/rom.bin`
 
 Override script file:
