@@ -100,6 +100,7 @@ net kin_latch		loc=p120		| iostandard=lvttl;
 net kin_q7			loc=p119		| iostandard=lvttl;
 
 net ser_clk			loc=p118		| iostandard=lvttl | clock_dedicated_route=false;
+net ser_clk			PERIOD=54.253;
 
 
 #net kin<5>			loc=p116		| iostandard=lvttl;

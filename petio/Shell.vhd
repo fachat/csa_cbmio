@@ -160,8 +160,13 @@ architecture Behavioral of Shell is
            via1 : out  STD_LOGIC;
            via2 : out  STD_LOGIC;
            uart1 : out  STD_LOGIC;
-           uart2 : out  STD_LOGIC);	
+           uart2 : out  STD_LOGIC;
+           i2c : out STD_LOGIC);
 	end component;
+
+	signal i2c_sel: std_logic;
+	signal i2c_irq: std_logic;
+	signal i2c_dout: std_logic_vector(7 downto 0);
 
 	signal pia1_sel: std_logic;
 	signal pia1_irq: std_logic;
@@ -385,6 +390,7 @@ begin
 		or via1_irq 
 		or uart1_irq
 		or uart2_irq
+		or i2c_irq
 		or int_out;
 	
 	res <= not(nres);
@@ -399,10 +405,19 @@ begin
 			else via2_dout when via2_sel = '1'
 			else uart1_dout when uart1_sel = '1'
 			else uart2_dout when uart2_sel = '1'
+			else i2c_dout when i2c_sel = '1'
 			else "11101000";	-- open bus pattern $e8
 			--else (others => 'X');
 
 	-- I/O
+
+	i2c_c: entity work.pca9665_master
+	port map (
+		clk => ser_clk, phi2 => phi2_int, nres => nres,
+		sel => i2c_sel, rwb => rwb, addr => A(1 downto 0),
+		data_in => D_in, data_out => i2c_dout, irq => i2c_irq,
+		scl => scl, sda => sda
+	);
 	
 	-- userport (inputs)
 	up(8) <= 'Z';
@@ -815,7 +830,8 @@ begin
 		via1_sel,
 		via2_sel,
 		uart1_sel,
-		uart2_sel
+		uart2_sel,
+		i2c_sel
 	);
 	
 	nbe <= nbe_out;

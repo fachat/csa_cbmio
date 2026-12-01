@@ -20,6 +20,41 @@ Note: this is a work in progress!
 
 ## Features
 
+### I²C controller
+
+The PETIO 1.1A gateware maps a PCA9665-style **master** controller at
+`$E80C–$E80F`. SCL and SDA are open-drain 3.3 V signals and need external
+pull-ups. The controller supports byte and 68-byte buffered master
+transmit/receive, clock stretching, arbitration loss, bus timeouts and
+software reset. It does not implement slave addressing or slave transfers;
+the own-address register is retained for software compatibility.
+
+| Address | Read | Write |
+|---|---|---|
+| `$E80C` | I2CSTA status | INDPTR indirect-register selector |
+| `$E80D` | I2CDAT data/buffer | I2CDAT data/buffer |
+| `$E80E` | Selected indirect register | Selected indirect register |
+| `$E80F` | I2CCON control | I2CCON control (clears SI) |
+
+The indirect selectors are 0: count, 1: own address, 2: SCL low time,
+3: SCL high time, 4: timeout, 5: software reset, and 6: bus mode.
+Write `A5`, then `5A`, to the software-reset register to reset the
+controller. In buffered mode, write the count before filling the transmit
+buffer; writing the count resets the buffer pointer. Received data can be
+read sequentially after SI is set. The shared `irq` output is asserted when
+ENSIO and SI are both set.
+
+The controller uses the board's 18.432 MHz `ser_clk` (X1 on the 1.1A
+schematic); it needs this clock even when the CPU is idle. SCL timing
+registers are converted from the PCA9665's nominal 28.5 MHz oscillator
+counts and rounded up. Synchronizer and state-machine delays make the
+actual frequency lower than the datasheet formula, especially at the fastest
+settings; exact PCA9665 clock rates and Turbo-mode throughput are not
+guaranteed. After setting ENSIO, allow approximately 550 µs for startup.
+
+The implementation was written using the
+[NXP PCA9665/PCA9665A data sheet, Rev. 4, 29 September 2011](https://www.nxp.com/docs/en/data-sheet/PCA9665.pdf),
+sections 7 and 8, as the register and protocol reference.
 
 ## Contributions
 
