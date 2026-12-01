@@ -685,6 +685,9 @@ begin
 	
 	via2_din <= D_in;
 	
+	-- joystick switch
+	up(14) <= via2_ca2_out when via2_ca2_dir = '1' else 'Z';
+	
 	-- serial IEC bus
 	-- TODO: satna, fast bus
 	satnout 	<= via2_pb_out(3);
