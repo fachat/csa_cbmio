@@ -128,7 +128,6 @@ architecture Behavioral of Shell is
 	signal phi2_clk: std_logic;
 	signal phi2_ibuf: std_logic;
 	
-	signal int_out: std_logic;
 	signal uart_nres: std_logic;
 
 	-- IEEE488 signals output from PET (depends on direction)
@@ -390,8 +389,7 @@ begin
 		or via1_irq 
 		or uart1_irq
 		or uart2_irq
-		or i2c_irq
-		or int_out;
+		or i2c_irq;
 	
 	res <= not(nres);
 	--uart_nres <= nres and qclk_locked;
@@ -457,33 +455,6 @@ begin
 	
 	-- needs to be zero, so NRFD/NDAC are not pulled low by the inverter
 	atna_out <= '0';
-	
-	----------------------------------------------------
-	-- fake interrupt as long as pia int does not seem to work
-	
-	fake_int: block
-		signal int_cnt: std_logic_vector(15 downto 0);
-	begin
-	  int_p: process(phi2_int, nres)
-	  begin
-		if  (falling_edge(phi2_int)) then
-			if (nres = '0') then
-				int_cnt <= (others => '0');
-			elsif (int_cnt > 20000) then
-				int_cnt <= (others => '0');
-			else
-				int_cnt <= int_cnt + 1;
-			end if;
-		end if;
-		if (rising_edge(phi2_int)) then
-			if (int_cnt < 100) then
-				int_out <= '1';
-			else
-				int_out <= '0';
-			end if;
-		end if;
-	  end process;
-	end block fake_int;
 	
 	----------------------------------------------------
 
