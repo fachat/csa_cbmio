@@ -105,8 +105,8 @@ architecture rtl of pca9665_master is
     if n < 1 then return 1; else return n; end if;
   end function;
 begin
-  scl <= '0' when scl_low = '1' and nres = '1' else 'Z';
-  sda <= '0' when sda_low = '1' and nres = '1' else 'Z';
+  scl <= '0' when scl_low = '1' else 'Z';
+  sda <= '0' when sda_low = '1' else 'Z';
   irq <= control(6) and control(3);
 
   -- The CPU bus is sampled at its own falling edge. The captured bundle
