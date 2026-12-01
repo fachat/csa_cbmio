@@ -128,7 +128,6 @@ architecture Behavioral of Shell is
 	signal phi2_clk: std_logic;
 	signal phi2_ibuf: std_logic;
 	
-	signal uart_nres: std_logic;
 
 	-- IEEE488 signals output from PET (depends on direction)
 	signal ieee_is_out: std_logic;	-- 1 when sending from host (us) to device (on bus)
@@ -249,12 +248,10 @@ architecture Behavioral of Shell is
 	
 	signal uart1_sel: std_logic;
 	signal uart1_irq: std_logic;
-	signal uart1_din: std_logic_vector(7 downto 0);
 	signal uart1_dout: std_logic_vector(7 downto 0);
 
 	signal uart2_sel: std_logic;
 	signal uart2_irq: std_logic;
-	signal uart2_din: std_logic_vector(7 downto 0);
 	signal uart2_dout: std_logic_vector(7 downto 0);
 	
 	component pia6520 is
@@ -320,26 +317,6 @@ architecture Behavioral of Shell is
 			irq         : out std_logic );
 	end component;
 
-	component uart_shell is
-    Port ( phi2 : in  STD_LOGIC;
-           qclk : in  STD_LOGIC;
-           rwb : in  STD_LOGIC;
-           nres : in  STD_LOGIC;
-			  sel : in STD_LOGIC;
-           addr : in  STD_LOGIC_VECTOR (2 downto 0);
-           din : in  STD_LOGIC_VECTOR (7 downto 0);
-           dout : out  STD_LOGIC_VECTOR (7 downto 0);
-           irq : out  STD_LOGIC;
-           rx : in  STD_LOGIC;
-           tx : out  STD_LOGIC;
-           cts : in  STD_LOGIC;
-           rts : out  STD_LOGIC;
-           dsr : in  STD_LOGIC;
-           dtr : out  STD_LOGIC;
-           ri : in  STD_LOGIC;
-           dcd : in  STD_LOGIC);
-	end component;
-
 	-- helper components
 	
 	component ieeedir is
@@ -365,10 +342,6 @@ architecture Behavioral of Shell is
 	 );
 	end component;
 
-	-- test
-	signal ign_rtx: std_logic;
-	signal ign_rrts: std_logic;
-	
 	-- which I/O page to use (either 8 or 9)
 	signal iopage: std_logic;
 	
@@ -377,12 +350,8 @@ begin
 	
 	phi2_int <= phi2; --phi2_ibuf;
 	
-	-- debug outputs
-	rtx <= '1' when via1_sel ='1' and A(3 downto 0) = X"6" else '0';
-	rrts <= nbe_out; --D_in(2);
-	
 	-- $e8xx or $e9xx
-	iopage <= '0'; --rcts;
+	iopage <= '0';
 		
 	irq <= pia1_irq 
 		or pia2_irq 
@@ -392,7 +361,6 @@ begin
 		or i2c_irq;
 	
 	res <= not(nres);
-	--uart_nres <= nres and qclk_locked;
 	
 	D_in <= D;
 	D <= (others => 'Z') when rwb = '0'
@@ -717,56 +685,23 @@ begin
 
 	----------------------------------------------------
 	
---	uart1: uart_shell 
---    Port map ( 
---				phi2_int,
---				qclk,
---				rwb,
---				uart_nres,
---				uart1_sel,
---				A(2 downto 0),
---				uart1_din,
---				uart1_dout,
---				uart1_irq,
---				lrx,
---				ltx,
---				lcts,
---				lrts,
---				ldsr,
---				ldtr,
---				lri,
---				ldcd
---	);
+	uart1: entity work.uart16550
+	port map (
+		clk => ser_clk, phi2 => phi2_int, nres => nres, sel => uart1_sel,
+		rwb => rwb, addr => A(2 downto 0), data_in => D_in,
+		data_out => uart1_dout, irq => uart1_irq,
+		rx => lrx, tx => ltx, cts => lcts, rts => lrts,
+		dsr => ldsr, dtr => ldtr, ri => lri, dcd => ldcd
+	);
 
-	uart1_din <= D_in;
-
---	uart2: uart_shell 
---    Port map ( 
---				phi2_int,
---				qclk,
---				rwb,
---				uart_nres,
---				uart2_sel,
---				A(2 downto 0),
---				uart2_din,
---				uart2_dout,
---				uart2_irq,
---				rrx,
---				ign_rtx,
---				rcts,
---				ign_rrts,
---				rdsr,
---				rdtr,
---				'0',
---				'0'
---	);
-
-	ltx <= '1';
-	ldtr <= '1';
-	rdtr <= '1';
-	lrts <= '1';
-
-	uart2_din <= D_in;
+	uart2: entity work.uart16550
+	port map (
+		clk => ser_clk, phi2 => phi2_int, nres => nres, sel => uart2_sel,
+		rwb => rwb, addr => A(2 downto 0), data_in => D_in,
+		data_out => uart2_dout, irq => uart2_irq,
+		rx => rrx, tx => rtx, cts => rcts, rts => rrts,
+		dsr => rdsr, dtr => rdtr, ri => '1', dcd => '1'
+	);
 	
 	----------------------------------------------------
 

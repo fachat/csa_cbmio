@@ -81,18 +81,14 @@ begin
 					pia1 <= '1';
 					nbe <= '0';
 				when "00011" =>
-					if (A(2) = '0') then
-						uart1 <= '1';
-						nbe <= '0';
-					end if;
+					uart1 <= '1';
+					nbe <= '0';
 				when "00100" =>
 					pia2 <= '1';
 					nbe <= '0';
 				when "00101" =>
-					if (A(2) = '0') then
-						uart2 <= '1';
-						nbe <= '0';
-					end if;
+					uart2 <= '1';
+					nbe <= '0';
 				when "01000" =>
 					via1 <= '1';
 					nbe <= '0';
