@@ -1,9 +1,12 @@
+-- Integration coverage for both PC16550D-style UART register banks and pins.
+-- Register/feature names correspond to the data sheet linked in uart16550.vhd.
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use std.env.all;
 
-entity tb_shell_uart is end entity;
+entity tb_shell_uart is
+end entity;
 
 architecture tb of tb_shell_uart is
   signal phi2, clk, clk_enable : std_logic := '0';
@@ -17,59 +20,127 @@ architecture tb of tb_shell_uart is
   signal dio : std_logic_vector(7 downto 0) := (others => 'H');
   signal c1sw, cwr, ren, ifc, ndac, nrfd, dav, eoi, atn, psrq : std_logic := 'H';
 begin
+  -- The CPU runs at 1 MHz. Enable the approximately 18.5 MHz serial clock
+  -- only after proving that CPU-side register accesses do not depend on it.
   phi2 <= not phi2 after 500 ns;
   clk <= not clk after 27 ns when clk_enable = '1' else '0';
   d <= cpu_d;
+  -- Cross-connect TX to the opposite RX, while exposing modem and IRQ pins.
   dut: entity work.Shell
     port map (
-      phi2 => phi2, rwb => rwb, niosel => niosel, nres => nres, A => a, D => d,
-      irq => irq, nbe => nbe,
-      spiiosel => open, spimosi => open, spimiso => '1', spiclk => open,
-      sda => sda, scl => scl, ser_clk => clk,
-      lcts => lcts, lrts => lrts, lrx => rtx, ltx => ltx,
-      ldsr => ldsr, ldtr => ldtr, ldcd => ldcd, lri => lri,
-      rcts => rcts, rrts => rrts, rrx => ltx, rtx => rtx, rdsr => rdsr, rdtr => rdtr,
-      c1sw => c1sw, cwr => cwr, c1rd => '1', c1mtr => open, up => up,
-      datain => '1', clkin => '1', satnin => '1', srqin => '1',
-      dataout => open, clkout => open, satnout => open, srqout => open,
-      ksel => open, kin_clk => open, kin_latch => open, kin_q7 => '1',
-      dio => dio, ren => ren, ifc => ifc, ndac => ndac, nrfd => nrfd,
-      dav => dav, eoi => eoi, atn => atn, psrq => psrq,
-      te => open, dc => open, atna_out => open
+      phi2 => phi2,
+      rwb => rwb,
+      niosel => niosel,
+      nres => nres,
+      A => a,
+      D => d,
+      irq => irq,
+      nbe => nbe,
+      spiiosel => open,
+      spimosi => open,
+      spimiso => '1',
+      spiclk => open,
+      sda => sda,
+      scl => scl,
+      ser_clk => clk,
+      lcts => lcts,
+      lrts => lrts,
+      lrx => rtx,
+      ltx => ltx,
+      ldsr => ldsr,
+      ldtr => ldtr,
+      ldcd => ldcd,
+      lri => lri,
+      rcts => rcts,
+      rrts => rrts,
+      rrx => ltx,
+      rtx => rtx,
+      rdsr => rdsr,
+      rdtr => rdtr,
+      c1sw => c1sw,
+      cwr => cwr,
+      c1rd => '1',
+      c1mtr => open,
+      up => up,
+      datain => '1',
+      clkin => '1',
+      satnin => '1',
+      srqin => '1',
+      dataout => open,
+      clkout => open,
+      satnout => open,
+      srqout => open,
+      ksel => open,
+      kin_clk => open,
+      kin_latch => open,
+      kin_q7 => '1',
+      dio => dio,
+      ren => ren,
+      ifc => ifc,
+      ndac => ndac,
+      nrfd => nrfd,
+      dav => dav,
+      eoi => eoi,
+      atn => atn,
+      psrq => psrq,
+      te => open,
+      dc => open,
+      atna_out => open
     );
 
   process
     constant pattern : std_logic_vector(7 downto 0) := x"A6";
+    -- Drive a full selected 6502 bus cycle; writes commit at falling phi2.
     procedure write_reg(address : natural; value : std_logic_vector(7 downto 0)) is
     begin
       wait until rising_edge(phi2);
-      a <= std_logic_vector(to_unsigned(address, 12)); rwb <= '0'; cpu_d <= value; niosel <= '0';
-      wait until falling_edge(phi2); wait for 20 ns;
-      cpu_d <= (others => 'Z'); rwb <= '1'; niosel <= '1';
+      a <= std_logic_vector(to_unsigned(address, 12));
+      rwb <= '0';
+      cpu_d <= value;
+      niosel <= '0';
+      wait until falling_edge(phi2);
+      wait for 20 ns;
+      cpu_d <= (others => 'Z');
+      rwb <= '1';
+      niosel <= '1';
     end procedure;
+    -- Sample read data during phi2 high, then allow read side effects at
+    -- falling phi2 before releasing the select.
     procedure read_reg(address : natural; variable value : out std_logic_vector(7 downto 0)) is
     begin
       wait until rising_edge(phi2);
-      a <= std_logic_vector(to_unsigned(address, 12)); rwb <= '1'; cpu_d <= (others => 'Z'); niosel <= '0';
-      wait for 200 ns; value := d;
-      wait until falling_edge(phi2); wait for 20 ns;
+      a <= std_logic_vector(to_unsigned(address, 12));
+      rwb <= '1';
+      cpu_d <= (others => 'Z');
+      niosel <= '0';
+      wait for 200 ns;
+      value := d;
+      wait until falling_edge(phi2);
+      wait for 20 ns;
       niosel <= '1';
     end procedure;
     variable v : std_logic_vector(7 downto 0);
   begin
-    wait for 2 us; nres <= '1'; rwb <= '1';
-    -- Bus registers work with the serial oscillator stopped.
+    wait for 2 us;
+    nres <= '1';
+    rwb <= '1';
+    -- SCR and address decode are independent of the stopped serial clock.
     write_reg(16#81F#, x"5A");
-    read_reg(16#81F#, v); assert v = x"5A" report "left scratch register" severity failure;
+    read_reg(16#81F#, v);
+    assert v = x"5A" report "left scratch register" severity failure;
     write_reg(16#82F#, x"A5");
-    read_reg(16#82F#, v); assert v = x"A5" report "right scratch register" severity failure;
-    niosel <= '0'; wait for 20 ns;
+    read_reg(16#82F#, v);
+    assert v = x"A5" report "right scratch register" severity failure;
+    niosel <= '0';
+    wait for 20 ns;
     assert nbe = '0' report "upper UART registers not decoded" severity failure;
-    a <= x"830"; wait for 100 ns;
+    a <= x"830";
+    wait for 100 ns;
     assert nbe = '1' report "neighboring address decoded" severity failure;
     clk_enable <= '1';
 
-    -- 576000 baud, 8N1. The two ports are cross-connected.
+    -- Set DLAB/DLL/DLM for divisor 2, select 8N1 and clear/enable both FIFOs.
+    -- Nominal baud is 576000; the test clock's rounded period is 54 ns.
     for port_index in 0 to 1 loop
       write_reg(16#81B# + port_index * 16, x"80");
       write_reg(16#818# + port_index * 16, x"02");
@@ -81,6 +152,7 @@ begin
     write_reg(16#82C#, x"03");
     assert lrts = '0' and ldtr = '0' and rrts = '0' and rdtr = '0'
       report "modem output pins" severity failure;
+    -- Check 8N1 bit timing, right-side RDA interrupt and transfers both ways.
     write_reg(16#829#, x"01");
     write_reg(16#818#, x"A6");
     wait until falling_edge(ltx);
@@ -121,7 +193,8 @@ begin
     wait for 100 us;
     read_reg(16#82A#, v);
     assert v = x"CC" report "FIFO timeout interrupt" severity failure;
-    read_reg(16#828#, v); assert v = x"EE" report "timeout data" severity failure;
+    read_reg(16#828#, v);
+    assert v = x"EE" report "timeout data" severity failure;
 
     -- THRE is latched, acknowledged by IIR, and reasserts after a write drains.
     write_reg(16#819#, x"02");
@@ -134,10 +207,12 @@ begin
     wait for 25 us;
     read_reg(16#81A#, v);
     assert v = x"C2" report "THRE interrupt after transmission" severity failure;
-    read_reg(16#828#, v); assert v = x"33" report "THRE test data" severity failure;
+    read_reg(16#828#, v);
+    assert v = x"33" report "THRE test data" severity failure;
     write_reg(16#819#, x"00");
 
-    -- Receive an 8N1 frame with the receiver configured for 8E1.
+    -- LSR parity-error reporting and IIR line-status interrupt: receive an
+    -- 8N1 frame with the receiver configured for 8E1, then acknowledge LSR.
     write_reg(16#82B#, x"1B");
     write_reg(16#829#, x"04");
     write_reg(16#818#, x"03");
@@ -149,7 +224,8 @@ begin
     wait for 4 us;
     read_reg(16#82D#, v);
     assert v(2) = '0' and v(7) = '0' report "line status did not clear" severity failure;
-    read_reg(16#828#, v); assert v = x"03" report "parity error data" severity failure;
+    read_reg(16#828#, v);
+    assert v = x"03" report "parity error data" severity failure;
     write_reg(16#82B#, x"03");
     write_reg(16#829#, x"01");
 
@@ -188,16 +264,20 @@ begin
     write_reg(16#81A#, x"05");
     write_reg(16#818#, x"64");
     wait for 50 us;
-    read_reg(16#828#, v); assert v = x"61" report "TX reset aborted active byte" severity failure;
-    read_reg(16#828#, v); assert v = x"64" report "TX reset/reuse" severity failure;
-    read_reg(16#82D#, v); assert v(0) = '0' report "TX reset left queued bytes" severity failure;
+    read_reg(16#828#, v);
+    assert v = x"61" report "TX reset aborted active byte" severity failure;
+    read_reg(16#828#, v);
+    assert v = x"64" report "TX reset/reuse" severity failure;
+    read_reg(16#82D#, v);
+    assert v(0) = '0' report "TX reset left queued bytes" severity failure;
 
     -- A continuous break is reported once, not as a stream of zero bytes.
     write_reg(16#81B#, x"43");
     wait for 25 us;
     read_reg(16#82D#, v);
     assert v(4 downto 3) = "11" report "break/framing status" severity failure;
-    read_reg(16#828#, v); assert v = x"00" report "break data" severity failure;
+    read_reg(16#828#, v);
+    assert v = x"00" report "break data" severity failure;
     wait for 30 us;
     read_reg(16#82D#, v);
     assert v(0) = '0' report "break generated repeated bytes" severity failure;
@@ -209,10 +289,13 @@ begin
     write_reg(16#82B#, x"04");
     write_reg(16#818#, x"15");
     wait for 25 us;
-    read_reg(16#828#, v); assert v = x"15" report "5-bit serial frame" severity failure;
+    read_reg(16#828#, v);
+    assert v = x"15" report "5-bit serial frame" severity failure;
     write_reg(16#81B#, x"03");
     write_reg(16#82B#, x"03");
 
+    -- MCR loopback disconnects external TX/RTS/DTR and loops modem outputs
+    -- and transmit data back into the left UART's status/receiver.
     write_reg(16#81C#, x"1F");
     write_reg(16#819#, x"01");
     write_reg(16#818#, x"5A");
@@ -220,20 +303,30 @@ begin
     assert ltx = '1' and lrts = '1' and ldtr = '1' report "loopback external pins" severity failure;
     read_reg(16#81E#, v);
     assert v(7 downto 4) = "1111" report "loopback modem inputs" severity failure;
-    read_reg(16#818#, v); assert v = x"5A" report "internal loopback: " & to_hstring(v) severity failure;
+    read_reg(16#818#, v);
+    assert v = x"5A" report "internal loopback: " & to_hstring(v) severity failure;
     write_reg(16#819#, x"00");
     write_reg(16#81C#, x"03");
 
     -- Modem pins are active low; right RI/DCD are unconnected/inactive.
-    lcts <= '0'; ldsr <= '0'; ldcd <= '0'; lri <= '0';
-    rcts <= '0'; rdsr <= '0'; wait for 5 us;
-    read_reg(16#81E#, v); assert v(7 downto 4) = "1111" report "left modem inputs" severity failure;
-    read_reg(16#82E#, v); assert v(7 downto 4) = "0011" report "right modem inputs" severity failure;
-    read_reg(16#82E#, v); assert v(3 downto 0) = "0000" report "modem deltas did not clear" severity failure;
+    lcts <= '0';
+    ldsr <= '0';
+    ldcd <= '0';
+    lri <= '0';
+    rcts <= '0';
+    rdsr <= '0';
+    wait for 5 us;
+    read_reg(16#81E#, v);
+    assert v(7 downto 4) = "1111" report "left modem inputs" severity failure;
+    read_reg(16#82E#, v);
+    assert v(7 downto 4) = "0011" report "right modem inputs" severity failure;
+    read_reg(16#82E#, v);
+    assert v(3 downto 0) = "0000" report "modem deltas did not clear" severity failure;
     report "Shell UART integration tests passed" severity note;
     finish;
   end process;
 
+  -- Bound the test even if a serial edge or interrupt never arrives.
   process
   begin
     wait for 2 ms;
