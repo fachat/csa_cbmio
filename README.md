@@ -39,12 +39,16 @@ synchronization. Both UART interrupts feed the shared `irq` output.
 | 7 | Scratch register | Scratch register |
 
 With LCR bit 7 (DLAB) set, offsets 0 and 1 instead access the low and high
-baud divisor bytes. The baud rate is `18,432,000 / (16 * divisor)`; a zero
+baud divisor bytes. The UART internally divides `ser_clk` by 10, so the baud
+rate is `1,843,200 / (16 * divisor)`; a zero
 divisor stops the baud generator. The UART supports 5–8 data bits, parity,
 break, 1/1.5/2 stop bits, internal loopback, and 16-byte transmit and receive
 FIFOs. FIFO receive trigger levels are 1, 4, 8 and 14 bytes. FCR DMA mode
 has no external DMA interface. Modem inputs and RTS/DTR outputs are active
 low; the right port's unconnected RI and DCD inputs are inactive.
+
+For example, the standard divisors 1 and 12 select 115,200 and 9,600 baud
+respectively.
 
 The TX and RX FIFOs use inferred dual-clock synchronous memories, with RX
 prefetched on rising `phi2` for a read completed on the falling edge. RX error

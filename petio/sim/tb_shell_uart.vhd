@@ -9,6 +9,7 @@ entity tb_shell_uart is
 end entity;
 
 architecture tb of tb_shell_uart is
+  constant serial_period : time := 54.253472 ns;
   signal phi2, clk, clk_enable : std_logic := '0';
   signal nres, rwb, niosel : std_logic := '0';
   signal a : std_logic_vector(11 downto 0) := x"818";
@@ -20,10 +21,10 @@ architecture tb of tb_shell_uart is
   signal dio : std_logic_vector(7 downto 0) := (others => 'H');
   signal c1sw, cwr, ren, ifc, ndac, nrfd, dav, eoi, atn, psrq : std_logic := 'H';
 begin
-  -- The CPU runs at 1 MHz. Enable the approximately 18.5 MHz serial clock
+  -- The CPU runs at 1 MHz. Enable the 18.432 MHz serial clock
   -- only after proving that CPU-side register accesses do not depend on it.
   phi2 <= not phi2 after 500 ns;
-  clk <= not clk after 27 ns when clk_enable = '1' else '0';
+  clk <= not clk after serial_period / 2 when clk_enable = '1' else '0';
   d <= cpu_d;
   -- Cross-connect TX to the opposite RX, while exposing modem and IRQ pins.
   dut: entity work.Shell
@@ -119,7 +120,28 @@ begin
       wait for 20 ns;
       niosel <= '1';
     end procedure;
+    -- Check the start-to-first-data-bit period independently of the receiver.
+    procedure check_baud(divisor : natural; wait_for_frame : boolean := true) is
+      variable start_time : time;
+    begin
+      write_reg(16#81B#, x"83");
+      write_reg(16#818#, std_logic_vector(to_unsigned(divisor mod 256, 8)));
+      write_reg(16#819#, std_logic_vector(to_unsigned(divisor / 256, 8)));
+      write_reg(16#81B#, x"03");
+      write_reg(16#818#, x"55");
+      wait until falling_edge(ltx);
+      start_time := now;
+      wait until rising_edge(ltx);
+      assert now - start_time = divisor * 16 * 10 * serial_period
+        report "Incorrect TX bit period for divisor " & integer'image(divisor)
+        severity failure;
+      -- Wait for the complete 8N1 frame before reprogramming the divisor.
+      if wait_for_frame then
+        wait for divisor * 16 * 10 * serial_period * 10;
+      end if;
+    end procedure;
     variable v : std_logic_vector(7 downto 0);
+    variable start_time : time;
   begin
     wait for 2 us;
     nres <= '1';
@@ -140,7 +162,7 @@ begin
     clk_enable <= '1';
 
     -- Set DLAB/DLL/DLM for divisor 2, select 8N1 and clear/enable both FIFOs.
-    -- Nominal baud is 576000; the test clock's rounded period is 54 ns.
+    -- Nominal baud is 57600 with the divide-by-10 prescaler and divisor 2.
     for port_index in 0 to 1 loop
       write_reg(16#81B# + port_index * 16, x"80");
       write_reg(16#818# + port_index * 16, x"02");
@@ -156,16 +178,16 @@ begin
     write_reg(16#829#, x"01");
     write_reg(16#818#, x"A6");
     wait until falling_edge(ltx);
-    wait for 864 ns;
+    wait for 8680 ns;
     assert ltx = '0' report "TX start bit" severity failure;
     for i in 0 to 7 loop
-      wait for 1728 ns;
+      wait for 17361 ns;
       assert ltx = pattern(i)
         report "TX data bit" severity failure;
     end loop;
-    wait for 1728 ns;
+    wait for 17361 ns;
     assert ltx = '1' report "TX stop bit" severity failure;
-    wait for 8 us;
+    wait for 80 us;
     read_reg(16#82A#, v);
     assert v = x"C4" and irq = '1' report "right receive interrupt" severity failure;
     read_reg(16#828#, v);
@@ -173,7 +195,7 @@ begin
     wait for 4 us;
     assert irq = '0' report "receive interrupt did not clear" severity failure;
     write_reg(16#828#, x"59");
-    wait for 25 us;
+    wait for 250 us;
     read_reg(16#818#, v);
     assert v = x"59" report "right-to-left serial transfer" severity failure;
 
@@ -182,7 +204,7 @@ begin
     for i in 0 to 3 loop
       write_reg(16#818#, std_logic_vector(to_unsigned(i + 16, 8)));
     end loop;
-    wait for 80 us;
+    wait for 800 us;
     read_reg(16#82A#, v);
     assert v = x"C4" report "FIFO trigger interrupt" severity failure;
     for i in 0 to 3 loop
@@ -190,7 +212,7 @@ begin
       assert v = std_logic_vector(to_unsigned(i + 16, 8)) report "FIFO order" severity failure;
     end loop;
     write_reg(16#818#, x"EE");
-    wait for 100 us;
+    wait for 1000 us;
     read_reg(16#82A#, v);
     assert v = x"CC" report "FIFO timeout interrupt" severity failure;
     read_reg(16#828#, v);
@@ -204,7 +226,7 @@ begin
     read_reg(16#81A#, v);
     assert v = x"C1" report "THRE acknowledgement" severity failure;
     write_reg(16#818#, x"33");
-    wait for 25 us;
+    wait for 250 us;
     read_reg(16#81A#, v);
     assert v = x"C2" report "THRE interrupt after transmission" severity failure;
     read_reg(16#828#, v);
@@ -216,7 +238,7 @@ begin
     write_reg(16#82B#, x"1B");
     write_reg(16#829#, x"04");
     write_reg(16#818#, x"03");
-    wait for 25 us;
+    wait for 250 us;
     read_reg(16#82A#, v);
     assert v = x"C6" report "line status interrupt" severity failure;
     read_reg(16#82D#, v);
@@ -231,11 +253,11 @@ begin
     -- expose the matching per-byte error immediately on the next bus cycle.
     write_reg(16#82A#, x"43");
     write_reg(16#818#, x"01");
-    wait for 25 us;
+    wait for 250 us;
     write_reg(16#818#, x"03");
-    wait for 25 us;
+    wait for 250 us;
     write_reg(16#818#, x"01");
-    wait for 25 us;
+    wait for 250 us;
     -- FIFO head prefetch belongs to phi2, even if the serial clock stops.
     clk_enable <= '0';
     read_reg(16#82D#, v);
@@ -258,9 +280,9 @@ begin
     -- Removing an unacknowledged error must not report it against the next
     -- clean head during the half-cycle before its synchronous RAM prefetch.
     write_reg(16#818#, x"03");
-    wait for 25 us;
+    wait for 250 us;
     write_reg(16#818#, x"01");
-    wait for 25 us;
+    wait for 250 us;
     assert irq = '1' report "missing parity interrupt" severity failure;
     read_reg(16#828#, v);
     assert v = x"03" and irq = '0' report "stale error after FIFO pop" severity failure;
@@ -271,10 +293,10 @@ begin
 
     -- Reset a nonempty receive FIFO, then receive again.
     write_reg(16#818#, x"AA");
-    wait for 25 us;
+    wait for 250 us;
     write_reg(16#82A#, x"43");
     write_reg(16#818#, x"BB");
-    wait for 25 us;
+    wait for 250 us;
     read_reg(16#828#, v);
     assert v = x"BB" report "receive FIFO reset/reuse" severity failure;
 
@@ -283,7 +305,7 @@ begin
     for i in 0 to 16 loop
       write_reg(16#818#, std_logic_vector(to_unsigned(i + 32, 8)));
     end loop;
-    wait for 310 us;
+    wait for 3100 us;
     read_reg(16#82D#, v);
     assert v(1 downto 0) = "11" report "FIFO overrun status" severity failure;
     wait for 5 us;
@@ -299,7 +321,7 @@ begin
       for i in 0 to 11 loop
         write_reg(16#818#, std_logic_vector(to_unsigned(batch * 12 + i, 8)));
       end loop;
-      wait for 220 us;
+      wait for 2200 us;
       for i in 0 to 11 loop
         read_reg(16#828#, v);
         assert v = std_logic_vector(to_unsigned(batch * 12 + i, 8))
@@ -311,12 +333,12 @@ begin
     write_reg(16#81A#, x"07");
     write_reg(16#82A#, x"43");
     write_reg(16#818#, x"61");
-    wait for 3 us;
+    wait for 30 us;
     write_reg(16#818#, x"62");
     write_reg(16#818#, x"63");
     write_reg(16#81A#, x"05");
     write_reg(16#818#, x"64");
-    wait for 50 us;
+    wait for 500 us;
     read_reg(16#828#, v);
     assert v = x"61" report "TX reset aborted active byte" severity failure;
     read_reg(16#828#, v);
@@ -326,12 +348,12 @@ begin
 
     -- A continuous break is reported once, not as a stream of zero bytes.
     write_reg(16#81B#, x"43");
-    wait for 25 us;
+    wait for 250 us;
     read_reg(16#82D#, v);
     assert v(4 downto 3) = "11" report "break/framing status" severity failure;
     read_reg(16#828#, v);
     assert v = x"00" report "break data" severity failure;
-    wait for 30 us;
+    wait for 300 us;
     read_reg(16#82D#, v);
     assert v(0) = '0' report "break generated repeated bytes" severity failure;
     write_reg(16#81B#, x"03");
@@ -341,7 +363,7 @@ begin
     write_reg(16#81B#, x"04");
     write_reg(16#82B#, x"04");
     write_reg(16#818#, x"15");
-    wait for 25 us;
+    wait for 250 us;
     read_reg(16#828#, v);
     assert v = x"15" report "5-bit serial frame" severity failure;
     write_reg(16#81B#, x"03");
@@ -352,7 +374,7 @@ begin
     write_reg(16#81C#, x"1F");
     write_reg(16#819#, x"01");
     write_reg(16#818#, x"5A");
-    wait for 25 us;
+    wait for 250 us;
     assert ltx = '1' and lrts = '1' and ldtr = '1' report "loopback external pins" severity failure;
     read_reg(16#81E#, v);
     assert v(7 downto 4) = "1111" report "loopback modem inputs" severity failure;
@@ -393,9 +415,30 @@ begin
       write_reg(16#81B# + port_index * 16, x"03");
     end loop;
     write_reg(16#818#, x"96");
-    wait for 25 us;
+    wait for 250 us;
     read_reg(16#828#, v);
     assert v = x"96" report "TX data after reset" severity failure;
+
+    -- With the prescaled reference, standard divisors select the usual rates.
+    check_baud(1);
+    check_baud(12);
+    check_baud(257, false);
+
+    -- Reset during the last frame; a zero divisor must leave TX idle even
+    -- when a byte is queued, until software supplies a nonzero divisor.
+    nres <= '0';
+    wait for 2 us;
+    nres <= '1';
+    write_reg(16#818#, x"55");
+    wait for 100 us;
+    assert ltx = '1' report "TX started with a zero divisor" severity failure;
+    write_reg(16#81B#, x"83");
+    write_reg(16#818#, x"01");
+    wait until falling_edge(ltx);
+    start_time := now;
+    wait until rising_edge(ltx);
+    assert now - start_time = 16 * 10 * serial_period
+      report "Queued TX did not resume at the programmed baud rate" severity failure;
     report "Shell UART integration tests passed" severity note;
     finish;
   end process;
@@ -403,7 +446,7 @@ begin
   -- Bound the test even if a serial edge or interrupt never arrives.
   process
   begin
-    wait for 2 ms;
+    wait for 60 ms;
     assert false report "Shell UART test timed out" severity failure;
   end process;
 end architecture;

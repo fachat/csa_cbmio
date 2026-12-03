@@ -73,6 +73,8 @@ architecture rtl of uart16550 is
   signal tx_state : tx_state_t;
   signal rx_state : rx_state_t;
   signal baud_count : unsigned(15 downto 0);
+  signal baud_prescale : integer range 0 to 9;
+  signal baud_tick : std_logic;
   signal tx_phase, rx_phase : integer range 0 to 31;
   signal tx_bit, rx_bit : integer range 0 to 7;
   signal tx_shift, rx_shift : std_logic_vector(7 downto 0);
@@ -153,6 +155,8 @@ begin
   serial_tx <= '0' when lcr_s(6) = '1' else tx_line;
   tx <= '1' when mcr_s(4) = '1' else serial_tx;
   serial_rx <= serial_tx when mcr_s(4) = '1' else rx_s;
+  baud_tick <= '1' when baud_prescale = 0 and baud_count = 0 and
+    (dll_s /= x"00" or dlm_s /= x"00") else '0';
   rts <= '1' when mcr(4) = '1' else not mcr(1);
   dtr <= '1' when mcr(4) = '1' else not mcr(0);
   tx_busy <= '0' when tx_state = tx_idle else '1';
@@ -251,7 +255,7 @@ begin
     ((fifo_en = '1' and tx_count < 16) or (fifo_en = '0' and tx_count = 0))
     else '0';
   rx_store <= '1' when nres = '1' and rx_state = rx_stop and rx_phase = 0 and
-    baud_count = 0 and (dll_s /= x"00" or dlm_s /= x"00") and
+    baud_tick = '1' and
     rx_clear_s = rx_clear_seen and rx_reset_wait = 0 and
     ((fifo_s = '1' and rx_wr - binary(rx_rd_s) < 16) or
      (fifo_s = '0' and rx_wr = binary(rx_rd_s)))
@@ -301,7 +305,7 @@ begin
     if rising_edge(clk) then
       if nres = '0' then
         tx_shift <= (others => '0');
-      elsif baud_count = 0 and (dll_s /= x"00" or dlm_s /= x"00") and
+      elsif baud_tick = '1' and
             tx_state = tx_idle and tx_wr_s /= gray(tx_rd) and
             tx_clear_s = tx_clear_seen and tx_reset_wait = 0 then
         tx_shift <= tx_ram_data;
@@ -535,6 +539,7 @@ begin
       rx_m <= '1';
       rx_s <= '1';
       baud_count <= (others => '0');
+      baud_prescale <= 0;
       tx_state <= tx_idle;
       rx_state <= rx_idle;
       tx_line <= '1';
@@ -595,17 +600,24 @@ begin
           timeout_limit := timeout_limit + 64;
         end if;
       end if;
-      -- DLL/DLM divide clk to produce the 16x baud tick. A zero divisor
-      -- stops the generator; a character bit takes sixteen ticks.
+      -- Divide the board's 18.432 MHz clock by ten to provide the standard
+      -- 1.8432 MHz UART reference. DLL/DLM then divide that reference to
+      -- produce the 16x baud tick. A zero divisor stops both counters.
       divisor := unsigned(dlm_s) & unsigned(dll_s);
       tick := false;
       if divisor = 0 then
         baud_count <= (others => '0');
-      elsif baud_count = 0 then
-        baud_count <= divisor - 1;
-        tick := true;
+        baud_prescale <= 0;
+      elsif baud_prescale = 0 then
+        baud_prescale <= 9;
+        if baud_count = 0 then
+          baud_count <= divisor - 1;
+          tick := true;
+        else
+          baud_count <= baud_count - 1;
+        end if;
       else
-        baud_count <= baud_count - 1;
+        baud_prescale <= baud_prescale - 1;
       end if;
       -- Apply LSR overrun acknowledgement and FCR FIFO clear requests.
       -- Waiting after a clear lets the opposite pointer synchronize to zero;
