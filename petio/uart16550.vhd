@@ -24,10 +24,16 @@ end entity;
 architecture rtl of uart16550 is
   -- The FIFOs store 16 bytes each. RX error bits accompany each byte in
   -- break/framing/parity order, corresponding to LSR bits 4:2.
-  type byte_array is array (0 to 15) of std_logic_vector(7 downto 0);
-  type error_array is array (0 to 15) of std_logic_vector(2 downto 0);
-  signal tx_mem, rx_mem : byte_array;
-  signal rx_errors : error_array;
+  type tx_array is array (0 to 15) of std_logic_vector(7 downto 0);
+  type rx_array is array (0 to 15) of std_logic_vector(10 downto 0);
+  signal tx_mem : tx_array;
+  signal rx_mem : rx_array;
+  signal tx_ram_data : std_logic_vector(7 downto 0);
+  signal rx_ram_data : std_logic_vector(10 downto 0);
+  signal rx_ram_head : unsigned(3 downto 0);
+  signal rx_error_map, rx_error_m, rx_error_s : std_logic_vector(15 downto 0);
+  signal rx_store, tx_store, serial_rx, serial_tx : std_logic;
+  signal rx_store_errors : std_logic_vector(2 downto 0);
   subtype ptr_t is unsigned(4 downto 0);
   -- The fifth pointer bit distinguishes a full FIFO from an empty one.
   -- The _m and _s signals are the first and second synchronizer stages.
@@ -36,6 +42,7 @@ architecture rtl of uart16550 is
   signal tx_wr_m, tx_wr_s, tx_rd_m, tx_rd_s : ptr_t;
   signal tx_rd_bus : ptr_t;
   signal rx_wr_m, rx_wr_s, rx_rd_m, rx_rd_s : ptr_t;
+  signal rx_wr_bus : ptr_t;
   -- Divisor latch, interrupt enable, line/modem control and scratch registers.
   signal dll, dlm, ier, lcr, mcr, scr : std_logic_vector(7 downto 0);
   signal fifo_en : std_logic;
@@ -81,6 +88,7 @@ architecture rtl of uart16550 is
     overrun_m, overrun_s, timeout_m, timeout_bus,
     tx_clear_m, tx_clear_s, rx_clear_m, rx_clear_s,
     tx_ack_m, tx_ack_s, rx_ack_m, rx_ack_s, ov_clear_m, ov_clear_s,
+    rx_error_m, rx_error_s,
     lcr_m, lcr_s, mcr_m, mcr_s, dll_m, dll_s, dlm_m, dlm_s,
     fifo_m, fifo_s : signal is "TRUE";
 
@@ -139,11 +147,12 @@ begin
   rx_wr_gray <= gray(rx_wr);
   rx_rd_gray <= gray(rx_rd);
   tx_count <= tx_wr - binary(tx_rd_bus);
-  rx_count <= binary(rx_wr_s) - rx_rd;
+  rx_count <= binary(rx_wr_bus) - rx_rd;
   -- MCR loopback disconnects the external outputs; LCR bit 6 forces break.
   -- RTS and DTR are active-low pins, whereas their MCR bits are active-high.
-  tx <= '1' when mcr_s(4) = '1' else
-        '0' when lcr_s(6) = '1' else tx_line;
+  serial_tx <= '0' when lcr_s(6) = '1' else tx_line;
+  tx <= '1' when mcr_s(4) = '1' else serial_tx;
+  serial_rx <= serial_tx when mcr_s(4) = '1' else rx_s;
   rts <= '1' when mcr(4) = '1' else not mcr(1);
   dtr <= '1' when mcr(4) = '1' else not mcr(0);
   tx_busy <= '0' when tx_state = tx_idle else '1';
@@ -152,15 +161,17 @@ begin
   -- MSR combines the synchronized modem inputs with their latched deltas.
   lsr(0) <= '1' when rx_count /= 0 else '0';
   lsr(1) <= overrun_s;
-  lsr(4 downto 2) <= rx_errors(to_integer(rx_rd(3 downto 0)))
-                     when rx_count /= 0 and line_error_cleared = '0' else "000";
+  -- After an RBR pop, suppress the old head's errors until the next prefetch.
+  lsr(4 downto 2) <= rx_ram_data(10 downto 8)
+                     when rx_count /= 0 and line_error_cleared = '0' and
+                          rx_ram_head = rx_rd(3 downto 0) else "000";
   lsr(5) <= '1' when tx_count = 0 else '0';
   lsr(6) <= '1' when tx_count = 0 and tx_busy_s = '0' else '0';
   lsr(7) <= fifo_en and fifo_error;
   msr <= modem_s & modem_delta;
 
   -- LSR bit 7 summarizes errors anywhere among the queued receive bytes.
-  process(rx_errors, rx_rd, rx_count, line_error_cleared)
+  process(rx_error_s, rx_rd, rx_count, line_error_cleared)
     variable found : std_logic;
     variable index : unsigned(3 downto 0);
   begin
@@ -168,7 +179,7 @@ begin
     for i in 0 to 15 loop
       index := rx_rd(3 downto 0) + to_unsigned(i, 4);
       if i < to_integer(rx_count) and (i /= 0 or line_error_cleared = '0') and
-         rx_errors(to_integer(index)) /= "000" then
+         rx_error_s(to_integer(index)) = '1' then
         found := '1';
       end if;
     end loop;
@@ -200,14 +211,14 @@ begin
 
   -- Asynchronous register read mux. LCR.DLAB overlays DLL/DLM on RBR/IER;
   -- read side effects are performed separately at the falling edge of phi2.
-  process(addr, lcr, dll, dlm, ier, iir, mcr, lsr, msr, scr, rx_count, rx_rd, rx_mem)
+  process(addr, lcr, dll, dlm, ier, iir, mcr, lsr, msr, scr, rx_count, rx_ram_data)
   begin
     case addr is
       when "000" =>
         if lcr(7) = '1' then
           data_out <= dll;
         elsif rx_count /= 0 then
-          data_out <= rx_mem(to_integer(rx_rd(3 downto 0)));
+          data_out <= rx_ram_data(7 downto 0);
         else
           data_out <= (others => '0');
         end if;
@@ -230,6 +241,72 @@ begin
       when others =>
         data_out <= scr;
     end case;
+  end process;
+
+  -- Synchronous dual-clock RAMs: writes occur in the producer domain, reads
+  -- prefetch the current FIFO head in the consumer domain. RX is read on
+  -- rising phi2 so RBR and LSR are ready before the falling bus edge.
+  tx_store <= '1' when nres = '1' and sel = '1' and rwb = '0' and
+    addr = "000" and lcr(7) = '0' and
+    ((fifo_en = '1' and tx_count < 16) or (fifo_en = '0' and tx_count = 0))
+    else '0';
+  rx_store <= '1' when nres = '1' and rx_state = rx_stop and rx_phase = 0 and
+    baud_count = 0 and (dll_s /= x"00" or dlm_s /= x"00") and
+    rx_clear_s = rx_clear_seen and rx_reset_wait = 0 and
+    ((fifo_s = '1' and rx_wr - binary(rx_rd_s) < 16) or
+     (fifo_s = '0' and rx_wr = binary(rx_rd_s)))
+    else '0';
+  rx_store_errors <=
+    (not serial_rx and
+     not (rx_shift(0) or rx_shift(1) or rx_shift(2) or rx_shift(3) or
+          rx_shift(4) or rx_shift(5) or rx_shift(6) or rx_shift(7))) &
+    not serial_rx & rx_par_error;
+
+  process(phi2)
+  begin
+    if falling_edge(phi2) then
+      if tx_store = '1' then
+        tx_mem(to_integer(tx_wr(3 downto 0))) <= data_in;
+      end if;
+    end if;
+  end process;
+
+  process(clk)
+  begin
+    if rising_edge(clk) then
+      tx_ram_data <= tx_mem(to_integer(tx_rd(3 downto 0)));
+      if rx_store = '1' then
+        rx_mem(to_integer(rx_wr(3 downto 0))) <= rx_store_errors & rx_shift;
+        if rx_store_errors /= "000" then
+          rx_error_map(to_integer(rx_wr(3 downto 0))) <= '1';
+        else
+          rx_error_map(to_integer(rx_wr(3 downto 0))) <= '0';
+        end if;
+      end if;
+    end if;
+  end process;
+
+  process(phi2)
+  begin
+    if rising_edge(phi2) then
+      rx_ram_data <= rx_mem(to_integer(rx_rd(3 downto 0)));
+      rx_ram_head <= rx_rd(3 downto 0);
+    end if;
+  end process;
+
+  -- The shift register is not needed to establish the idle output on reset.
+  -- A synchronous reset allows Spartan-6 flip-flop packing.
+  process(clk)
+  begin
+    if rising_edge(clk) then
+      if nres = '0' then
+        tx_shift <= (others => '0');
+      elsif baud_count = 0 and (dll_s /= x"00" or dlm_s /= x"00") and
+            tx_state = tx_idle and tx_wr_s /= gray(tx_rd) and
+            tx_clear_s = tx_clear_seen and tx_reset_wait = 0 then
+        tx_shift <= tx_ram_data;
+      end if;
+    end if;
   end process;
 
   -- CPU bus domain: register writes, read side effects and modem status.
@@ -262,6 +339,9 @@ begin
       tx_rd_bus <= (others => '0');
       rx_wr_m <= (others => '0');
       rx_wr_s <= (others => '0');
+      rx_wr_bus <= (others => '0');
+      rx_error_m <= (others => '0');
+      rx_error_s <= (others => '0');
       tx_busy_m <= '0';
       tx_busy_s <= '0';
       overrun_m <= '0';
@@ -295,10 +375,16 @@ begin
       if rx_ack_s /= rx_clear then
         rx_wr_m <= (others => '0');
         rx_wr_s <= (others => '0');
+        rx_wr_bus <= (others => '0');
       else
         rx_wr_m <= rx_wr_gray;
         rx_wr_s <= rx_wr_m;
+        rx_wr_bus <= rx_wr_s;
       end if;
+      -- Each summary bit is stable before the extra-stage write pointer
+      -- exposes its slot as occupied in the CPU domain.
+      rx_error_m <= rx_error_map;
+      rx_error_s <= rx_error_m;
       tx_busy_m <= tx_busy;
       tx_busy_s <= tx_busy_m;
       overrun_m <= overrun;
@@ -340,7 +426,6 @@ begin
                 dll <= data_in;
               else
                 if (fifo_en = '1' and tx_count < 16) or (fifo_en = '0' and tx_count = 0) then
-                  tx_mem(to_integer(tx_wr(3 downto 0))) <= data_in;
                   tx_wr <= tx_wr + 1;
                 end if;
                 thre_pending <= '0';
@@ -364,6 +449,7 @@ begin
                 rx_clear <= not rx_clear;
                 rx_wr_m <= (others => '0');
                 rx_wr_s <= (others => '0');
+                rx_wr_bus <= (others => '0');
                 line_error_cleared <= '0';
               end if;
               if data_in(0) /= fifo_en or data_in(2) = '1' then
@@ -413,7 +499,7 @@ begin
   process(clk, nres)
     variable tick : boolean;
     variable divisor : unsigned(15 downto 0);
-    variable rx_input, expected : std_logic;
+    variable expected : std_logic;
     variable stop_ticks : integer;
     variable capacity : integer;
     variable timeout_limit : integer;
@@ -456,7 +542,6 @@ begin
       rx_phase <= 0;
       tx_bit <= 0;
       rx_bit <= 0;
-      tx_shift <= (others => '0');
       rx_shift <= (others => '0');
       tx_par <= '0';
       rx_par <= '0';
@@ -491,17 +576,6 @@ begin
       fifo_s <= fifo_m;
       rx_m <= rx;
       rx_s <= rx_m;
-      -- MCR loopback feeds the internal transmitter, including LCR break,
-      -- back to the receiver instead of the external RX pin.
-      if mcr_s(4) = '1' then
-        if lcr_s(6) = '1' then
-          rx_input := '0';
-        else
-          rx_input := tx_line;
-        end if;
-      else
-        rx_input := rx_s;
-      end if;
       -- Non-FIFO mode provides one holding byte; FIFO mode provides sixteen.
       if fifo_s = '1' then
         capacity := 16;
@@ -583,7 +657,6 @@ begin
           when tx_idle =>
             tx_line <= '1';
             if tx_wr_s /= gray(tx_rd) and tx_clear_s = tx_clear_seen and tx_reset_wait = 0 then
-              tx_shift <= tx_mem(to_integer(tx_rd(3 downto 0)));
               tx_rd <= tx_rd + 1;
               tx_format <= lcr_s(5 downto 0);
               tx_line <= '0';
@@ -653,14 +726,14 @@ begin
         -- parity and first stop bit at 16-tick intervals.
         case rx_state is
           when rx_idle =>
-            if rx_input = '0' then
+            if serial_rx = '0' then
               rx_phase <= 7;
               rx_state <= rx_start;
               rx_format <= lcr_s(5 downto 0);
             end if;
           when rx_start =>
             if rx_phase = 0 then
-              if rx_input = '0' then
+              if serial_rx = '0' then
                 rx_phase <= 15;
                 rx_bit <= 0;
                 rx_shift <= (others => '0');
@@ -675,8 +748,8 @@ begin
             end if;
           when rx_data =>
             if rx_phase = 0 then
-              rx_shift(rx_bit) <= rx_input;
-              rx_par <= rx_par xor rx_input;
+              rx_shift(rx_bit) <= serial_rx;
+              rx_par <= rx_par xor serial_rx;
               rx_phase <= 15;
               if rx_bit + 1 = bits(rx_format) then
                 if rx_format(3) = '1' then
@@ -693,7 +766,7 @@ begin
           when rx_parity =>
             if rx_phase = 0 then
               expected := parity_bit(rx_par, rx_format);
-              rx_par_error <= expected xor rx_input;
+              rx_par_error <= expected xor serial_rx;
               rx_phase <= 15;
               rx_state <= rx_stop;
             else
@@ -706,19 +779,13 @@ begin
               if rx_clear_s /= rx_clear_seen or rx_reset_wait /= 0 then
                 null;
               elsif to_integer(rx_wr - binary(rx_rd_s)) < capacity then
-                rx_mem(to_integer(rx_wr(3 downto 0))) <= rx_shift;
-                rx_errors(to_integer(rx_wr(3 downto 0))) <=
-                  (not rx_input and
-                   not (rx_shift(0) or rx_shift(1) or rx_shift(2) or rx_shift(3) or
-                        rx_shift(4) or rx_shift(5) or rx_shift(6) or rx_shift(7))) &
-                  not rx_input & rx_par_error;
                 rx_wr <= rx_wr + 1;
                 idle_ticks <= 0;
                 timeout_s <= '0';
               else
                 overrun <= '1';
               end if;
-              if rx_input = '0' and rx_shift = x"00" then
+              if serial_rx = '0' and rx_shift = x"00" then
                 rx_state <= rx_break;
               else
                 rx_state <= rx_idle;
@@ -728,7 +795,7 @@ begin
             end if;
           when rx_break =>
             -- Do not enqueue further zero bytes until the break ends.
-            if rx_input = '1' then
+            if serial_rx = '1' then
               rx_state <= rx_idle;
             end if;
         end case;

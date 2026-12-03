@@ -46,6 +46,13 @@ FIFOs. FIFO receive trigger levels are 1, 4, 8 and 14 bytes. FCR DMA mode
 has no external DMA interface. Modem inputs and RTS/DTR outputs are active
 low; the right port's unconnected RI and DCD inputs are inactive.
 
+The TX and RX FIFOs use inferred dual-clock synchronous memories, with RX
+prefetched on rising `phi2` for a read completed on the falling edge. RX error
+summary bits use a separate synchronized bitmap. The write pointer is delayed
+one extra `phi2` cycle before received data is reported as available so that
+the summary can cross clock domains. Block-RAM versus distributed-RAM mapping
+depends on the synthesis tool and its settings; no vendor primitives are used.
+
 ### I²C controller
 
 The PETIO 1.1A gateware maps a PCA9665-style **master** controller at

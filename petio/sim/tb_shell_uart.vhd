@@ -226,6 +226,46 @@ begin
     assert v(2) = '0' and v(7) = '0' report "line status did not clear" severity failure;
     read_reg(16#828#, v);
     assert v = x"03" report "parity error data" severity failure;
+
+    -- LSR bit 7 summarizes errors behind the FIFO head; advancing RBR must
+    -- expose the matching per-byte error immediately on the next bus cycle.
+    write_reg(16#82A#, x"43");
+    write_reg(16#818#, x"01");
+    wait for 25 us;
+    write_reg(16#818#, x"03");
+    wait for 25 us;
+    write_reg(16#818#, x"01");
+    wait for 25 us;
+    -- FIFO head prefetch belongs to phi2, even if the serial clock stops.
+    clk_enable <= '0';
+    read_reg(16#82D#, v);
+    assert v(7) = '1' and v(4 downto 2) = "000"
+      report "FIFO error behind clean head" severity failure;
+    read_reg(16#828#, v);
+    assert v = x"01" report "clean FIFO head" severity failure;
+    read_reg(16#82D#, v);
+    assert v(7) = '1' and v(2) = '1'
+      report "FIFO head parity error after pop" severity failure;
+    read_reg(16#828#, v);
+    assert v = x"03" report "errored FIFO byte" severity failure;
+    read_reg(16#82D#, v);
+    assert v(7) = '0' and v(4 downto 2) = "000"
+      report "FIFO error summary after pop" severity failure;
+    read_reg(16#828#, v);
+    assert v = x"01" report "final clean FIFO byte" severity failure;
+    clk_enable <= '1';
+
+    -- Removing an unacknowledged error must not report it against the next
+    -- clean head during the half-cycle before its synchronous RAM prefetch.
+    write_reg(16#818#, x"03");
+    wait for 25 us;
+    write_reg(16#818#, x"01");
+    wait for 25 us;
+    assert irq = '1' report "missing parity interrupt" severity failure;
+    read_reg(16#828#, v);
+    assert v = x"03" and irq = '0' report "stale error after FIFO pop" severity failure;
+    read_reg(16#828#, v);
+    assert v = x"01" report "clean byte after errored FIFO head" severity failure;
     write_reg(16#82B#, x"03");
     write_reg(16#829#, x"01");
 
@@ -252,6 +292,19 @@ begin
     for i in 0 to 15 loop
       read_reg(16#828#, v);
       assert v = std_logic_vector(to_unsigned(i + 32, 8)) report "overrun FIFO order" severity failure;
+    end loop;
+
+    -- Reuse the FIFO without clearing it so both RAM address pointers wrap.
+    for batch in 0 to 1 loop
+      for i in 0 to 11 loop
+        write_reg(16#818#, std_logic_vector(to_unsigned(batch * 12 + i, 8)));
+      end loop;
+      wait for 220 us;
+      for i in 0 to 11 loop
+        read_reg(16#828#, v);
+        assert v = std_logic_vector(to_unsigned(batch * 12 + i, 8))
+          report "FIFO wraparound data" severity failure;
+      end loop;
     end loop;
 
     -- Clearing the TX FIFO does not abort the byte in the shift register.
@@ -322,6 +375,27 @@ begin
     assert v(7 downto 4) = "0011" report "right modem inputs" severity failure;
     read_reg(16#82E#, v);
     assert v(3 downto 0) = "0000" report "modem deltas did not clear" severity failure;
+
+    -- Reset during transmission with the serial clock stopped. The output
+    -- must idle immediately, and a later frame must not use stale TX data.
+    write_reg(16#818#, x"F0");
+    wait until falling_edge(ltx);
+    clk_enable <= '0';
+    nres <= '0';
+    wait for 200 ns;
+    assert ltx = '1' and rtx = '1' report "TX output not idle during reset" severity failure;
+    nres <= '1';
+    clk_enable <= '1';
+    for port_index in 0 to 1 loop
+      write_reg(16#81B# + port_index * 16, x"80");
+      write_reg(16#818# + port_index * 16, x"02");
+      write_reg(16#819# + port_index * 16, x"00");
+      write_reg(16#81B# + port_index * 16, x"03");
+    end loop;
+    write_reg(16#818#, x"96");
+    wait for 25 us;
+    read_reg(16#828#, v);
+    assert v = x"96" report "TX data after reset" severity failure;
     report "Shell UART integration tests passed" severity note;
     finish;
   end process;
