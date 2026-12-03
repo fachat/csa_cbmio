@@ -24,16 +24,25 @@ end entity;
 architecture rtl of pca9665_master is
   type buffer_t is array (0 to 67) of std_logic_vector(7 downto 0);
   type state_t is (idle, start_low, start_wait, start_high, start_hold,
-                   held, bit_low, bit_wait, bit_high,
+                   held, buffer_fetch, buffer_load, bit_low, bit_wait, bit_high,
                    ack_low, ack_wait, ack_high,
                    stop_low, stop_wait, stop_high, stop_release,
                    recover_low, recover_wait, recover_high, fault);
   signal state : state_t;
   signal buffer_mem : buffer_t;
+  signal buffer_read_addr : integer range 0 to 67;
+  signal buffer_read_data : std_logic_vector(7 downto 0);
+  signal buffer_write_addr : integer range 0 to 67;
+  signal buffer_write_data : std_logic_vector(7 downto 0);
+  signal buffer_write : std_logic;
   signal pointer : integer range 0 to 67;
   signal index : integer range 0 to 68;
   signal total : integer range 0 to 68;
-  signal count_reg, own_reg, low_reg, high_reg, timeout_reg, mode_reg : std_logic_vector(7 downto 0);
+  signal count_reg, own_reg : std_logic_vector(7 downto 0);
+  signal low_reg : std_logic_vector(7 downto 0) := x"9D";
+  signal high_reg : std_logic_vector(7 downto 0) := x"86";
+  signal timeout_reg : std_logic_vector(7 downto 0) := x"FF";
+  signal mode_reg : std_logic_vector(7 downto 0) := x"00";
   signal control, status, data_reg : std_logic_vector(7 downto 0);
   signal indirect : std_logic_vector(2 downto 0);
   signal soft_first, soft_reset : std_logic;
@@ -43,14 +52,16 @@ architecture rtl of pca9665_master is
   signal scl_meta, scl_in, sda_meta, sda_in : std_logic;
   signal scl_low, sda_low : std_logic;
   signal scl_prev, sda_prev, bus_busy, master_active : std_logic;
-  signal timer : integer range 0 to 1023;
+  signal timer : integer range 0 to 255;
+  signal low_ticks, high_ticks, bit_high_ticks : integer range 0 to 255;
+  signal timeout_limit : integer range 0 to 337408;
   signal startup : integer range 0 to 10138;
   signal timeout_counter : integer range 0 to 337408;
   signal idle_counter : integer range 0 to 337408;
   signal free_timer : integer range 0 to 127;
   signal recovery_count : integer range 0 to 9;
   signal recovering : std_logic;
-  signal bit_index : integer range 0 to 7;
+  signal bit_index : integer range 0 to 7 := 0;
   signal shift : std_logic_vector(7 downto 0);
   signal address_byte, receiving, read_direction, ack_sent : std_logic;
   signal sampled_sda : std_logic;
@@ -64,8 +75,8 @@ architecture rtl of pca9665_master is
     return s = '1' or s = 'H';
   end function;
 
-  -- Convert PCA9665 oscillator counts (nominal 28.5 MHz) to the board's
-  -- 18.432 MHz oscillator; round up so programmed periods are not shortened.
+  -- PCA9665 clock-rate registers and mode-specific minimum counts (section
+  -- 7.3.2.3). Convert nominal 28.5 MHz counts to the 18.432 MHz board clock.
   function min_count(m : std_logic_vector(1 downto 0);
                      low_phase : boolean) return integer is
   begin
@@ -80,11 +91,19 @@ architecture rtl of pca9665_master is
   function ticks(v : std_logic_vector(7 downto 0);
                  m : std_logic_vector(1 downto 0);
                  low_phase : boolean) return integer is
-    variable n : integer;
+    variable n : unsigned(19 downto 0);
+    variable product : unsigned(19 downto 0);
   begin
-    n := to_integer(unsigned(v));
-    if n < min_count(m, low_phase) then n := min_count(m, low_phase); end if;
-    return (n * 18432 + 28499) / 28500;
+    if to_integer(unsigned(v)) < min_count(m, low_phase) then
+      n := to_unsigned(min_count(m, low_phase), n'length);
+    else
+      n := resize(unsigned(v), n'length);
+    end if;
+    -- ceil(n*2649/4096) equals ceil(n*18432/28500) for every 8-bit n.
+    -- Shift/add avoids a general multiplier or divider in the FPGA fabric.
+    product := shift_left(n, 11) + shift_left(n, 9) + shift_left(n, 6) +
+               shift_left(n, 4) + shift_left(n, 3) + n + to_unsigned(4095, 20);
+    return to_integer(product(19 downto 12));
   end function;
 
   function bus_free_ticks(m : std_logic_vector(1 downto 0)) return integer is
@@ -96,15 +115,21 @@ architecture rtl of pca9665_master is
     end case;
   end function;
 
-  function high_timer(v : std_logic_vector(7 downto 0);
-                      m : std_logic_vector(1 downto 0)) return integer is
-    variable n : integer;
+  function timeout_ticks(v : std_logic_vector(6 downto 0)) return integer is
+    variable n, result : unsigned(18 downto 0);
   begin
-    -- SCL is already high during the input synchronizer's three cycles.
-    n := ticks(v, m, false) - 3;
-    if n < 1 then return 1; else return n; end if;
+    n := resize(unsigned(v), n'length) + 1;
+    result := shift_left(n, 11) + shift_left(n, 9) + shift_left(n, 6) +
+              shift_left(n, 3) + shift_left(n, 2);
+    return to_integer(result);
   end function;
 begin
+  low_ticks <= ticks(low_reg, mode_reg(1 downto 0), true);
+  high_ticks <= ticks(high_reg, mode_reg(1 downto 0), false);
+  -- SCL is already high during the input synchronizer's three cycles.
+  bit_high_ticks <= high_ticks - 3 when high_ticks > 3 else 1;
+  timeout_limit <= timeout_ticks(timeout_reg(6 downto 0));
+
   scl <= '0' when scl_low = '1' else 'Z';
   sda <= '0' when sda_low = '1' else 'Z';
   irq <= control(6) and control(3);
@@ -124,13 +149,51 @@ begin
     end if;
   end process;
 
+  -- Synchronous read and write ports let XST infer block RAM. CPU
+  -- accesses use pointer; during a transfer the next transmit byte is
+  -- prefetched while the current byte is shifted. The two fetch states
+  -- provide the first byte after the CPU clears SI.
+  buffer_read_addr <= 0 when state = buffer_fetch or state = buffer_load else
+                      index + 1 when (state = bit_low or state = bit_wait or
+                                      state = bit_high or state = ack_low or
+                                      state = ack_wait or state = ack_high) and index < 67 else
+                      pointer when state = held or state = idle else 67;
+  -- The CPU may fill the buffer only between transfers (while SI is set);
+  -- otherwise the serial receiver supplies the write port after each ACK.
+  buffer_write <= '1' when nres = '1' and soft_reset = '0' and
+                   ((bus_sync /= bus_seen and cap_rwb = '0' and cap_addr = "01" and control(0) = '1') or
+                    (control(6) = '1' and startup = 0 and state = ack_high and
+                     (not is_high(scl_in) or timer = 0) and receiving = '1' and
+                     not (ack_sent = '0' and
+                          ((is_high(scl_in) and not is_high(sda_in)) or
+                           (not is_high(scl_in) and not is_high(sampled_sda)))) and
+                     control(0) = '1' and index < 68)) else '0';
+  buffer_write_addr <= pointer when bus_sync /= bus_seen and cap_rwb = '0' and
+                                    cap_addr = "01" and control(0) = '1'
+                       else index when index < 68 else 67;
+  buffer_write_data <= cap_data when bus_sync /= bus_seen and cap_rwb = '0' and
+                                   cap_addr = "01" and control(0) = '1'
+                       else shift;
+
+  process(clk)
+  begin
+    if rising_edge(clk) then
+      if buffer_write = '1' then
+        buffer_mem(buffer_write_addr) <= buffer_write_data;
+      end if;
+      buffer_read_data <= buffer_mem(buffer_read_addr);
+    end if;
+  end process;
+
+  -- Direct and indirect CPU register reads; buffered data comes from the
+  -- synchronous RAM read port (datasheet sections 7.3 and 8.6).
   process(addr, indirect, status, data_reg, control, count_reg, own_reg,
-          low_reg, high_reg, timeout_reg, mode_reg, buffer_mem, pointer)
+          low_reg, high_reg, timeout_reg, mode_reg, buffer_read_data)
   begin
     case addr is
       when "00" => data_out <= status;
       when "01" =>
-        if control(0) = '1' then data_out <= buffer_mem(pointer);
+        if control(0) = '1' then data_out <= buffer_read_data;
         else data_out <= data_reg; end if;
       when "10" =>
         case indirect is
@@ -146,6 +209,8 @@ begin
     end case;
   end process;
 
+  -- Reset and serial-clock domain: synchronize CPU events, update the
+  -- register file, and run the transfer and bus-recovery state machines.
   process(clk, nres)
     variable bus_write, bus_read : boolean;
     variable next_count : integer;
@@ -166,7 +231,7 @@ begin
       scl_low <= '0'; sda_low <= '0'; master_active <= '0';
       timer <= 0; startup <= 0; timeout_counter <= 0;
       idle_counter <= 0; free_timer <= 0; recovery_count <= 0; recovering <= '0';
-      bit_index <= 7; shift <= x"00";
+      bit_index <= 0; shift <= x"00";
       address_byte <= '0'; receiving <= '0'; read_direction <= '0'; ack_sent <= '0';
       sampled_sda <= '1';
       resume_status <= x"F8";
@@ -191,6 +256,8 @@ begin
         bus_read := bus_sync /= bus_seen and cap_rwb = '1';
         if bus_sync /= bus_seen then bus_seen <= bus_sync; end if;
 
+        -- Synchronize the open-drain bus and observe START/STOP conditions
+        -- from other masters; enforce the selected bus-free interval.
         scl_meta <= scl; scl_in <= scl_meta;
         sda_meta <= sda; sda_in <= sda_meta;
         scl_prev <= scl_in; sda_prev <= sda_in;
@@ -204,6 +271,8 @@ begin
 
         if startup > 0 then startup <= startup - 1; end if;
 
+        -- CPU register writes, buffered pointer advancement, and the A5/5A
+        -- software reset sequence (sections 7.3 and 8.6).
         if bus_read and cap_addr = "01" and control(0) = '1' then
           if pointer < 67 then pointer <= pointer + 1; end if;
         end if;
@@ -213,7 +282,6 @@ begin
             when "00" => indirect <= cap_data(2 downto 0);
             when "01" =>
               if control(0) = '1' then
-                buffer_mem(pointer) <= cap_data;
                 if pointer < 67 then pointer <= pointer + 1; end if;
               else
                 data_reg <= cap_data;
@@ -243,6 +311,7 @@ begin
           end case;
         end if;
 
+        -- ENSIO disables the serial engine and releases both I2C lines.
         if control(6) = '0' then
           if state /= fault then state <= idle; end if;
           scl_low <= '0'; sda_low <= '0';
@@ -250,14 +319,16 @@ begin
         end if;
 
         if control(6) = '1' and startup = 0 then
+          -- Master transfer state machine (datasheet sections 8.3 and 8.4).
           case state is
+            -- START, repeated START, and SI interrupt at the byte boundary.
             when idle =>
               scl_low <= '0'; sda_low <= '0';
               if control(5) = '1' and control(3) = '0' and
                  bus_busy = '0' and free_timer = 0 and
                  is_high(scl_in) and is_high(sda_in) then
                 state <= start_high;
-                timer <= ticks(high_reg, mode_reg(1 downto 0), false);
+                timer <= high_ticks;
               end if;
             when start_low =>
               scl_low <= '1'; sda_low <= '0';
@@ -266,21 +337,21 @@ begin
             when start_wait =>
               if is_high(scl_in) then
                 if is_high(sda_in) then
-                  timer <= ticks(high_reg, mode_reg(1 downto 0), false);
+                  timer <= high_ticks;
                   state <= start_high;
                 else
                   recovery_count <= 0; recovering <= '1'; scl_low <= '1';
-                  timer <= ticks(low_reg, mode_reg(1 downto 0), true);
+                  timer <= low_ticks;
                   state <= recover_low;
                 end if;
               end if;
             when start_high =>
               if not is_high(scl_in) then state <= start_wait;
               elsif not is_high(sda_in) and is_high(sda_prev) then
-                sda_low <= '1'; timer <= ticks(high_reg, mode_reg(1 downto 0), false);
+                sda_low <= '1'; timer <= high_ticks;
                 state <= start_hold;
               elsif timer = 0 then
-                sda_low <= '1'; timer <= ticks(high_reg, mode_reg(1 downto 0), false);
+                sda_low <= '1'; timer <= high_ticks;
                 state <= start_hold;
               else timer <= timer - 1; end if;
             when start_hold =>
@@ -289,14 +360,16 @@ begin
                 if master_active = '1' then status <= x"10"; else status <= x"08"; end if;
                 master_active <= '1';
               else timer <= timer - 1; end if;
+            -- SI holds SCL low until a control write selects STOP, START,
+            -- or a byte/buffer transfer. FC reports an invalid buffer count.
             when held =>
               scl_low <= '1';
               if bus_write and cap_addr = "11" and cap_data(6) = '1' then
                 if cap_data(4) = '1' then
-                  sda_low <= '1'; timer <= ticks(low_reg, mode_reg(1 downto 0), true);
+                  sda_low <= '1'; timer <= low_ticks;
                   state <= stop_low;
                 elsif cap_data(5) = '1' then
-                  sda_low <= '0'; timer <= ticks(low_reg, mode_reg(1 downto 0), true);
+                  sda_low <= '0'; timer <= low_ticks;
                   state <= start_low;
                 elsif status = x"38" or status = x"78" then
                   state <= idle; scl_low <= '0'; sda_low <= '0';
@@ -311,23 +384,32 @@ begin
                     if cap_data(0) = '1' then total <= next_count; else total <= 1; end if;
                     if active_status = x"08" or active_status = x"10" then
                       address_byte <= '1'; receiving <= '0';
-                      if cap_data(0) = '1' then shift <= buffer_mem(0);
-                      else shift <= data_reg; end if;
-                      if cap_data(0) = '1' then read_direction <= buffer_mem(0)(0);
-                      else read_direction <= data_reg(0); end if;
+                      if cap_data(0) = '0' then
+                        shift <= data_reg; read_direction <= data_reg(0);
+                      end if;
                     elsif read_direction = '1' and (active_status = x"40" or active_status = x"50") then
                       address_byte <= '0'; receiving <= '1'; shift <= x"00";
                     else
                       address_byte <= '0'; receiving <= '0';
-                      if cap_data(0) = '1' then shift <= buffer_mem(0);
-                      else shift <= data_reg; end if;
+                      if cap_data(0) = '0' then shift <= data_reg; end if;
                     end if;
                     bit_index <= 7; sda_low <= '0';
-                    timer <= ticks(low_reg, mode_reg(1 downto 0), true);
-                    state <= bit_low;
+                    timer <= low_ticks;
+                    if cap_data(0) = '1' and not
+                       (read_direction = '1' and (active_status = x"40" or active_status = x"50")) then
+                      state <= buffer_fetch;
+                    else state <= bit_low; end if;
                   end if;
                 end if;
               end if;
+            when buffer_fetch =>
+              state <= buffer_load;
+            when buffer_load =>
+              shift <= buffer_read_data;
+              if address_byte = '1' then read_direction <= buffer_read_data(0); end if;
+              state <= bit_low;
+            -- Shift data while honoring clock stretching and multi-master
+            -- clock synchronization; detect arbitration loss on sent ones.
             when bit_low =>
               if receiving = '1' or shift(bit_index) = '1' then sda_low <= '0';
               else sda_low <= '1'; end if;
@@ -336,7 +418,7 @@ begin
             when bit_wait =>
               if is_high(scl_in) then
                 sampled_sda <= sda_in;
-                timer <= high_timer(high_reg, mode_reg(1 downto 0));
+                timer <= bit_high_ticks;
                 state <= bit_high;
               end if;
             when bit_high =>
@@ -353,11 +435,12 @@ begin
                     if sampled_high then shift(bit_index) <= '1';
                     else shift(bit_index) <= '0'; end if;
                   end if;
-                  scl_low <= '1'; timer <= ticks(low_reg, mode_reg(1 downto 0), true);
+                  scl_low <= '1'; timer <= low_ticks;
                   if bit_index = 0 then state <= ack_low;
                   else bit_index <= bit_index - 1; state <= bit_low; end if;
                 end if;
               else timer <= timer - 1; end if;
+            -- ACK/NACK, status codes, and buffered byte/count progression.
             when ack_low =>
               if receiving = '1' then
                 if (control(0) = '0' and control(7) = '1') or
@@ -370,7 +453,7 @@ begin
             when ack_wait =>
               if is_high(scl_in) then
                 sampled_sda <= sda_in;
-                timer <= high_timer(high_reg, mode_reg(1 downto 0)); state <= ack_high;
+                timer <= bit_high_ticks; state <= ack_high;
               end if;
             when ack_high =>
               if is_high(scl_in) then sampled_sda <= sda_in; end if;
@@ -378,14 +461,13 @@ begin
                 if is_high(scl_in) then sampled_high := is_high(sda_in);
                 else sampled_high := is_high(sampled_sda); end if;
                 scl_low <= '1'; sda_low <= '0';
-                timer <= ticks(low_reg, mode_reg(1 downto 0), true);
+                timer <= low_ticks;
                 if receiving = '1' and ack_sent = '0' and not sampled_high then
                   scl_low <= '0'; master_active <= '0';
                   status <= x"38"; control(3) <= '1'; state <= idle;
                 elsif receiving = '1' then
                   data_reg <= shift;
                   if control(0) = '1' then
-                    buffer_mem(index) <= shift;
                     count_reg(6 downto 0) <= std_logic_vector(to_unsigned(index + 1, 7));
                   end if;
                   if control(0) = '1' and index + 1 < total then
@@ -409,7 +491,7 @@ begin
                     else status <= x"30"; end if;
                     pointer <= 0; control(3) <= '1'; state <= held;
                   elsif control(0) = '1' and index + 1 < total then
-                    index <= index + 1; shift <= buffer_mem(index + 1);
+                    index <= index + 1; shift <= buffer_read_data;
                     address_byte <= '0'; bit_index <= 7; state <= bit_low;
                   else
                     if address_byte = '1' then status <= x"18"; else status <= x"28"; end if;
@@ -417,12 +499,15 @@ begin
                   end if;
                 end if;
               else timer <= timer - 1; end if;
+            -- STOP and the nine-clock SDA obstruction recovery sequence.
+            -- STOP clears STO and returns to F8. Recovery emits nine clocks
+            -- before STOP and reports 70 if SDA remains stuck.
             when stop_low =>
               if timer = 0 then scl_low <= '0'; state <= stop_wait;
               else timer <= timer - 1; end if;
             when stop_wait =>
               if is_high(scl_in) then
-                timer <= ticks(high_reg, mode_reg(1 downto 0), false); state <= stop_high;
+                timer <= high_ticks; state <= stop_high;
               end if;
             when stop_high =>
               if not is_high(scl_in) then state <= stop_wait;
@@ -443,13 +528,13 @@ begin
               else timer <= timer - 1; end if;
             when recover_wait =>
               if is_high(scl_in) then
-                timer <= ticks(high_reg, mode_reg(1 downto 0), false);
+                timer <= high_ticks;
                 state <= recover_high;
               end if;
             when recover_high =>
               if not is_high(scl_in) then state <= recover_wait;
               elsif timer = 0 then
-                scl_low <= '1'; timer <= ticks(low_reg, mode_reg(1 downto 0), true);
+                scl_low <= '1'; timer <= low_ticks;
                 if recovery_count = 8 then
                   sda_low <= '1'; state <= stop_low;
                 else recovery_count <= recovery_count + 1; state <= recover_low; end if;
@@ -458,10 +543,12 @@ begin
           end case;
         end if;
 
+        -- SCL-low timeout, forced bus access, and illegal START/STOP
+        -- detection (datasheet sections 8.8 and 8.9).
         if control(6) = '1' and startup = 0 and state /= fault and
            timeout_reg(7) = '1' and (master_active = '1' or control(5) = '1') and
            not is_high(scl_in) then
-          if timeout_counter >= (to_integer(unsigned(timeout_reg(6 downto 0))) + 1) * 2636 then
+          if timeout_counter >= timeout_limit then
             state <= fault; scl_low <= '0'; sda_low <= '0'; master_active <= '0';
             status <= x"78"; control(3) <= '1'; timeout_counter <= 0;
           else timeout_counter <= timeout_counter + 1; end if;
@@ -470,13 +557,13 @@ begin
         if control(6) = '1' and startup = 0 and state = idle and
            control(5) = '1' and control(3) = '0' and timeout_reg(7) = '1' and
            scl_prev = scl_in and sda_prev = sda_in then
-          if idle_counter >= (to_integer(unsigned(timeout_reg(6 downto 0))) + 1) * 2636 then
+          if idle_counter >= timeout_limit then
             idle_counter <= 0;
             if is_high(scl_in) and is_high(sda_in) then
               bus_busy <= '0';
             elsif is_high(scl_in) then
               recovery_count <= 0; recovering <= '1'; scl_low <= '1';
-              timer <= ticks(low_reg, mode_reg(1 downto 0), true); state <= recover_low;
+              timer <= low_ticks; state <= recover_low;
             end if;
           else idle_counter <= idle_counter + 1; end if;
         else idle_counter <= 0; end if;

@@ -194,6 +194,32 @@ begin
       write_reg(0, std_logic_vector(to_unsigned(a, 8)));
       write_reg(2, v);
     end procedure;
+    procedure read_buffer_stream(length : natural) is
+    begin
+      wait until falling_edge(phi2);
+      addr <= "01"; sel <= '1'; rwb <= '1';
+      for i in 0 to length - 1 loop
+        wait until rising_edge(phi2);
+        wait for 100 ns;
+        assert dout = std_logic_vector(to_unsigned(i, 8))
+          report "incorrect consecutive buffered read at " & integer'image(i)
+          severity failure;
+        wait until falling_edge(phi2);
+      end loop;
+      wait for 200 ns;
+      sel <= '0';
+    end procedure;
+    procedure write_buffer_stream(length : natural) is
+    begin
+      wait until falling_edge(phi2);
+      addr <= "01"; sel <= '1'; rwb <= '0';
+      for i in 0 to length - 1 loop
+        din <= std_logic_vector(to_unsigned(i, 8));
+        wait until falling_edge(phi2);
+      end loop;
+      wait for 200 ns;
+      sel <= '0'; rwb <= '1';
+    end procedure;
   begin
     wait for 2 us; nres <= '1';
     read_reg(0, x"F8");
@@ -263,9 +289,7 @@ begin
     timing_arm <= '1';
     indirect_write(0, x"44");
     write_reg(1, x"A0");
-    for i in 0 to 66 loop
-      write_reg(1, std_logic_vector(to_unsigned(i, 8)));
-    end loop;
+    write_buffer_stream(67);
     write_reg(3, x"41");
     interrupt(x"28");
     read_reg(2, x"44");
@@ -279,9 +303,7 @@ begin
     write_reg(3, x"41");
     interrupt(x"58");
     read_reg(2, x"C4");
-    for i in 0 to 67 loop
-      read_reg(1, std_logic_vector(to_unsigned(i, 8)));
-    end loop;
+    read_buffer_stream(68);
     write_reg(3, x"51");
     wait for 30 us;
 
