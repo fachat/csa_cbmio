@@ -10,11 +10,15 @@ end entity;
 
 architecture tb of tb_shell_uart is
   constant serial_period : time := 54.253472 ns;
+  constant external_bit_period : time := 8681 ns;
   signal phi2, clk, clk_enable : std_logic := '0';
   signal nres, rwb, niosel : std_logic := '0';
   signal a : std_logic_vector(11 downto 0) := x"818";
   signal d, cpu_d : std_logic_vector(7 downto 0) := (others => 'Z');
   signal irq, nbe, ltx, rtx, lrts, rrts, ldtr, rdtr : std_logic;
+  signal external_rx : std_logic_vector(1 downto 0) := "11";
+  signal use_external_rx : std_logic := '0';
+  signal lrx_in, rrx_in : std_logic;
   signal lcts, ldsr, ldcd, lri, rcts, rdsr : std_logic := '1';
   signal scl, sda : std_logic := 'H';
   signal up : std_logic_vector(14 downto 0) := (others => 'Z');
@@ -26,7 +30,10 @@ begin
   phi2 <= not phi2 after 500 ns;
   clk <= not clk after serial_period / 2 when clk_enable = '1' else '0';
   d <= cpu_d;
-  -- Cross-connect TX to the opposite RX, while exposing modem and IRQ pins.
+  -- Normally cross-connect TX to the opposite RX; the external source below
+  -- can instead drive each RX pin independently of either UART transmitter.
+  lrx_in <= external_rx(0) when use_external_rx = '1' else rtx;
+  rrx_in <= external_rx(1) when use_external_rx = '1' else ltx;
   dut: entity work.Shell
     port map (
       phi2 => phi2,
@@ -46,7 +53,7 @@ begin
       ser_clk => clk,
       lcts => lcts,
       lrts => lrts,
-      lrx => rtx,
+      lrx => lrx_in,
       ltx => ltx,
       ldsr => ldsr,
       ldtr => ldtr,
@@ -54,7 +61,7 @@ begin
       lri => lri,
       rcts => rcts,
       rrts => rrts,
-      rrx => ltx,
+      rrx => rrx_in,
       rtx => rtx,
       rdsr => rdsr,
       rdtr => rdtr,
@@ -140,8 +147,22 @@ begin
         wait for divisor * 16 * 10 * serial_period * 10;
       end if;
     end procedure;
+    -- Independent 115200-baud 8N1 source, not synchronized to ser_clk.
+    procedure send_external(port_index : natural; value : std_logic_vector(7 downto 0)) is
+    begin
+      external_rx(port_index) <= '0';
+      wait for external_bit_period;
+      for i in 0 to 7 loop
+        external_rx(port_index) <= value(i);
+        wait for external_bit_period;
+      end loop;
+      external_rx(port_index) <= '1';
+      wait for external_bit_period;
+    end procedure;
     variable v : std_logic_vector(7 downto 0);
     variable start_time : time;
+    variable base : natural;
+    variable received : natural;
   begin
     wait for 2 us;
     nres <= '1';
@@ -439,6 +460,87 @@ begin
     wait until rising_edge(ltx);
     assert now - start_time = 16 * 10 * serial_period
       report "Queued TX did not resume at the programmed baud rate" severity failure;
+
+    -- Exercise the OS receive service sequence on both physical RX inputs:
+    -- read IIR, then poll LSR.DR and consume RBR until LSR.DR clears.
+    nres <= '0';
+    use_external_rx <= '1';
+    wait for 2 us;
+    nres <= '1';
+    for port_index in 0 to 1 loop
+      base := 16#818# + port_index * 16;
+      write_reg(base + 3, x"83");
+      write_reg(base, x"01");
+      write_reg(base + 1, x"00");
+      write_reg(base + 3, x"03");
+      write_reg(base + 4, x"0B");
+      write_reg(base + 1, x"01");
+      read_reg(base + 2, v);
+      assert v(0) = '1' report "interrupt before receiving" severity failure;
+
+      -- Non-FIFO mode: one externally received byte triggers IIR.RDA.
+      send_external(port_index, x"A5");
+      wait for 5 us;
+      read_reg(base + 2, v);
+      assert v(3 downto 0) = "0100" and irq = '1'
+        report "external receive interrupt without FIFO" severity failure;
+      read_reg(base + 5, v);
+      assert v(0) = '1' and v(4 downto 1) = "0000"
+        report "external receive LSR without FIFO" severity failure;
+      read_reg(base, v);
+      assert v = x"A5" report "external receive data without FIFO" severity failure;
+      read_reg(base + 5, v);
+      assert v(0) = '0' report "non-FIFO LSR.DR remained set" severity failure;
+      read_reg(base + 2, v);
+      assert v(0) = '1' and irq = '0' report "non-FIFO interrupt did not clear" severity failure;
+
+      -- FIFO trigger level 4: drain all four bytes using LSR.DR, even after
+      -- the receive interrupt itself drops below the trigger threshold.
+      write_reg(base + 2, x"47");
+      wait for 10 us;
+      for i in 0 to 2 loop
+        send_external(port_index, std_logic_vector(to_unsigned(16#30# + i, 8)));
+      end loop;
+      wait for 5 us;
+      read_reg(base + 2, v);
+      assert v(0) = '1' and irq = '0' report "interrupt below FIFO trigger" severity failure;
+      send_external(port_index, x"33");
+      wait for 5 us;
+      read_reg(base + 2, v);
+      assert v(3 downto 0) = "0100" and irq = '1'
+        report "external receive FIFO trigger interrupt" severity failure;
+      received := 0;
+      read_reg(base + 5, v);
+      while v(0) = '1' loop
+        assert received < 4 and v(4 downto 1) = "0000"
+          report "unexpected FIFO data or line error" severity failure;
+        read_reg(base, v);
+        assert v = std_logic_vector(to_unsigned(16#30# + received, 8))
+          report "FIFO receive data/order" severity failure;
+        received := received + 1;
+        read_reg(base + 5, v);
+      end loop;
+      assert received = 4 report "FIFO drain ended prematurely" severity failure;
+      read_reg(base + 2, v);
+      assert v(0) = '1' and irq = '0' report "FIFO interrupt did not clear" severity failure;
+
+      -- A short message below the trigger is delivered by the IIR timeout.
+      send_external(port_index, x"5A");
+      wait for 400 us;
+      read_reg(base + 2, v);
+      assert v(3 downto 0) = "1100" and irq = '1'
+        report "external receive FIFO timeout interrupt" severity failure;
+      read_reg(base + 5, v);
+      assert v(0) = '1' report "timeout missing LSR.DR" severity failure;
+      read_reg(base, v);
+      assert v = x"5A" report "timeout receive data" severity failure;
+      read_reg(base + 5, v);
+      assert v(0) = '0' report "timeout LSR.DR remained set" severity failure;
+      wait for 5 us;
+      read_reg(base + 2, v);
+      assert v(0) = '1' and irq = '0' report "timeout interrupt did not clear" severity failure;
+      write_reg(base + 1, x"00");
+    end loop;
     report "Shell UART integration tests passed" severity note;
     finish;
   end process;

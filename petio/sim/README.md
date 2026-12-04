@@ -9,6 +9,10 @@ This folder provides cycle-driven GHDL testbenches for:
 - `Shell` I²C address decode and pin integration
 - `Shell` (with a cycle-exact 6502 CPU model)
 
+`make uart` includes an independent 115200-baud 8N1 input on each UART. It
+exercises the IIR, LSR data-ready and RBR receive-service sequence with FIFO
+disabled, at the four-byte FIFO trigger, and on a below-trigger FIFO timeout.
+
 ## Script format
 
 Each line defines one cycle action (used by the via/pia testbenches):
