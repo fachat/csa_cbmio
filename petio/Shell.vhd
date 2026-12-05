@@ -414,12 +414,21 @@ begin
 	ifc <= '1';
 	psrq <= 'Z';
 
-	ndac <= ndac_out when ieee_is_out = '0' else 'Z';
-	nrfd <= nrfd_out when ieee_is_out = '0' else 'Z';
-	dav <= dav_out when ieee_is_out = '1' else 'Z';
-	eoi <= eoi_out when ieee_is_out = '1' else 'Z';
+	ndac <= '0' when ndac_out='0' and ieee_is_out = '0' else 'Z';
+	nrfd <= '0' when nrfd_out='0' and ieee_is_out = '0' else 'Z';
+	dav <= '0' when dav_out='0' and ieee_is_out = '1' else 'Z';
+	eoi <= '0' when eoi_out='0' and ieee_is_out = '1' else 'Z';
 	
-	dio(7 downto 0) <= dio_out when ieee_is_out = '1' else (others => 'Z');
+	dio(7) <= '0' when dio_out(7) = '0' and ieee_is_out = '1' else 'Z';
+	dio(6) <= '0' when dio_out(6) = '0' and ieee_is_out = '1' else 'Z';
+	dio(5) <= '0' when dio_out(5) = '0' and ieee_is_out = '1' else 'Z';
+	dio(4) <= '0' when dio_out(4) = '0' and ieee_is_out = '1' else 'Z';
+	dio(3) <= '0' when dio_out(3) = '0' and ieee_is_out = '1' else 'Z';
+	dio(2) <= '0' when dio_out(2) = '0' and ieee_is_out = '1' else 'Z';
+	dio(1) <= '0' when dio_out(1) = '0' and ieee_is_out = '1' else 'Z';
+	dio(0) <= '0' when dio_out(0) = '0' and ieee_is_out = '1' else 'Z';
+	
+	--dio(7 downto 0) <= dio_out when ieee_is_out = '1' else (others => 'Z');
 	
 	-- needs to be zero, so NRFD/NDAC are not pulled low by the inverter
 	atna_out <= '0';
@@ -663,9 +672,9 @@ begin
 	
 	dataout 	<= via2_pb_out(5) or not(via2_cb2_out) when fserdir = '0' 
 				else via2_pb_out(5);	
---	srqout <= not(via2_cb1_out) when fserdir = '0' 
---				else '0';
-	srqout <= '0';
+	srqout <= not(via2_cb1_out) when fserdir = '0' 
+				else '0';
+	--	srqout <= '0';
 	
 	fserdir <= via2_pb_out(0);
 	
