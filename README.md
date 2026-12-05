@@ -20,6 +20,43 @@ Note: this is a work in progress!
 
 ## Features
 
+### UARTs
+
+Two 16550-compatible UARTs are mapped at `$E818–$E81F` (left) and
+`$E828–$E82F` (right). Their CPU register interface uses `phi2`; the
+18.432 MHz `ser_clk` must run for serial transfers and FIFO reset
+synchronization. Both UART interrupts feed the shared `irq` output.
+
+| Offset | Read | Write |
+|---|---|---|
+| 0 | Receive buffer (RBR) | Transmit holding register (THR) |
+| 1 | Interrupt enable (IER) | Interrupt enable |
+| 2 | Interrupt identification (IIR) | FIFO control (FCR) |
+| 3 | Line control (LCR) | Line control |
+| 4 | Modem control (MCR) | Modem control |
+| 5 | Line status (LSR) | — |
+| 6 | Modem status (MSR) | — |
+| 7 | Scratch register | Scratch register |
+
+With LCR bit 7 (DLAB) set, offsets 0 and 1 instead access the low and high
+baud divisor bytes. The UART internally divides `ser_clk` by 10, so the baud
+rate is `1,843,200 / (16 * divisor)`; a zero
+divisor stops the baud generator. The UART supports 5–8 data bits, parity,
+break, 1/1.5/2 stop bits, internal loopback, and 16-byte transmit and receive
+FIFOs. FIFO receive trigger levels are 1, 4, 8 and 14 bytes. FCR DMA mode
+has no external DMA interface. Modem inputs and RTS/DTR outputs are active
+low; the right port's unconnected RI and DCD inputs are inactive.
+
+For example, the standard divisors 1 and 12 select 115,200 and 9,600 baud
+respectively.
+
+The TX and RX FIFOs use inferred dual-clock synchronous memories, with RX
+prefetched on rising `phi2` for a read completed on the falling edge. RX error
+summary bits use a separate synchronized bitmap. The write pointer is delayed
+one extra `phi2` cycle before received data is reported as available so that
+the summary can cross clock domains. Block-RAM versus distributed-RAM mapping
+depends on the synthesis tool and its settings; no vendor primitives are used.
+
 ### I²C controller
 
 The PETIO 1.1A gateware maps a PCA9665-style **master** controller at
@@ -67,15 +104,6 @@ I had to adapt it to the single Phi2 clock input though.
 
 In the meantime it has been mostly rewritten esp. in the timer and shift register parts, along the lines
 of the chip dissection from http://forum.6502.org .
-
-### UART 16550
-
-The UART seems to be a common 16550 core, made for the Wishbone bus.
-it is taken from the Microwatt project https://github.com/antonblanchard/microwatt
-and seems to originate from http://www.opencores.org/cores/uart16550/ but that page is not found anymore.
-
-I again had to adapt it to the 6502 bus interface.
-
 
 ## Thanks
 

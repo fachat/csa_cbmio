@@ -14,7 +14,7 @@ pca9665:
 shell_i2c:
 	$(GHDL) -a $(GHDLFLAGS) ../select.vhd ../pia6520.vhd \
 		../via6522_tmr_a.vhd ../via6522_tmr_b.vhd ../via6522_ser.vhd \
-		../via6522.vhd ../ieeedir.vhd ../key_deser.vhd ../pca9665_master.vhd \
+		../via6522.vhd ../ieeedir.vhd ../key_deser.vhd ../pca9665_master.vhd ../uart16550.vhd \
 		../Shell.vhd tb_shell_i2c.vhd
 	$(GHDL) -e $(GHDLFLAGS) tb_shell_i2c
 	$(GHDL) -r $(GHDLFLAGS) tb_shell_i2c --ieee-asserts=disable
@@ -31,17 +31,18 @@ pia:
 	$(GHDL) -r $(GHDLFLAGS) tb_pia6520 -gscript_file=$(if $(SCRIPT),$(SCRIPT),scripts/pia_script.txt) --vcd=pia.vcd
 
 uart:
-	$(GHDL) -a $(GHDLFLAGS) ../qclk_pll.vhd qclk_pll_sim.vhd uart_top_sim.vhd ../uart_shell.vhd reg_script_pkg.vhd tb_uart_shell.vhd
-	$(GHDL) -e $(GHDLFLAGS) tb_uart_shell
-	$(GHDL) -r $(GHDLFLAGS) tb_uart_shell -gscript_file=$(if $(SCRIPT),$(SCRIPT),scripts/uart_script.txt) --vcd=uart.vcd
+	$(GHDL) -a $(GHDLFLAGS) ../select.vhd ../pia6520.vhd \
+		../via6522_tmr_a.vhd ../via6522_tmr_b.vhd ../via6522_ser.vhd \
+		../via6522.vhd ../ieeedir.vhd ../key_deser.vhd ../pca9665_master.vhd \
+		../uart16550.vhd ../Shell.vhd tb_shell_uart.vhd
+	$(GHDL) -e $(GHDLFLAGS) tb_shell_uart
+	$(GHDL) -r $(GHDLFLAGS) tb_shell_uart --ieee-asserts=disable
 
 clean:
 	rm -f work-obj08.cf
 
 shell_cpu:
 	$(GHDL) -a $(GHDLFLAGS) \
-		../qclk_pll.vhd \
-		qclk_pll_sim.vhd \
 		../select.vhd \
 		../pia6520.vhd \
 		../via6522_tmr_a.vhd \
@@ -49,9 +50,9 @@ shell_cpu:
 		../via6522_ser.vhd \
 		../via6522.vhd \
 		../ieeedir.vhd \
+		../key_deser.vhd \
 		../pca9665_master.vhd \
-		uart_top_sim.vhd \
-		../uart_shell.vhd \
+		../uart16550.vhd \
 		../Shell.vhd \
 		cpu6502.vhd \
 		tb_shell_cpu.vhd
