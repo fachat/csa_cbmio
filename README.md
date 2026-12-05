@@ -124,6 +124,12 @@ After my re-write, the VIA emulation passes
 This may be due to interferance of the input lines with the boot select lines, potentially the INIT_B line. Some re-ordering of the connections may be in order.
 * The I2C SDA and SCL lines are not connected to the keyboard connector
 
+### Board 1.0A/B
+
+* Board 1.0A has the Phi2 input not on an FPGA global clock input, which makes it difficult to route inside the FPGA and is thus not supported
+This is fixed in 1.0B, by swapping it with an I/O that was at a global clock input
+* Both boards have an issue with the VSYNC in pin from the CPU board. The CPU outputs a push signal, but the CBMIO board expects a pull-down signal.
+Therefore, the input cannot be used. The gateware contains a fake 50Hz interrupt instead. This is fixed from 1.1 on.
 
 ## Thanks
 
