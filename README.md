@@ -81,6 +81,12 @@ buffer; writing the count resets the buffer pointer. Received data can be
 read sequentially after SI is set. The shared `irq` output is asserted when
 ENSIO and SI are both set.
 
+The buffer has synchronous read and write ports suitable for inferred FPGA
+block RAM. Its read data is available on the next `ser_clk` edge after the
+buffer pointer changes, before the next 6502 bus cycle. The synthesis
+ISE project selects block RAM for inferred memories; other synthesis flows
+may choose distributed RAM unless configured otherwise.
+
 The controller uses the board's 18.432 MHz `ser_clk` (X1 on the 1.1A
 schematic); it needs this clock even when the CPU is idle. SCL timing
 registers are converted from the PCA9665's nominal 28.5 MHz oscillator
