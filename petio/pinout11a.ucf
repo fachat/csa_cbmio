@@ -15,7 +15,7 @@ net rwb				loc=p2 | iostandard=lvcmos33;
 net niosel			loc=p5 | iostandard=lvcmos33;
 
 net nres			loc=p6 | iostandard=lvcmos33;
-pin "nres_IBUF_BUFG.O" 		clock_dedicated_route = false;
+#pin "nres_IBUF_BUFG.O" 		clock_dedicated_route = false;
 net nres			clock_dedicated_route = false;
 
 net irq				loc=p1 | iostandard=lvcmos33;
