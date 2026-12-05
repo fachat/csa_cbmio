@@ -31,6 +31,7 @@ architecture rtl of uart16550 is
   signal tx_ram_data : std_logic_vector(7 downto 0);
   signal rx_ram_data : std_logic_vector(10 downto 0);
   signal rx_ram_head : unsigned(3 downto 0);
+  signal rx_ram_valid : std_logic;
   signal rx_error_map, rx_error_m, rx_error_s : std_logic_vector(15 downto 0);
   signal rx_store, tx_store, serial_rx, serial_tx : std_logic;
   signal rx_store_errors : std_logic_vector(2 downto 0);
@@ -215,13 +216,13 @@ begin
 
   -- Asynchronous register read mux. LCR.DLAB overlays DLL/DLM on RBR/IER;
   -- read side effects are performed separately at the falling edge of phi2.
-  process(addr, lcr, dll, dlm, ier, iir, mcr, lsr, msr, scr, rx_count, rx_ram_data)
+  process(addr, lcr, dll, dlm, ier, iir, mcr, lsr, msr, scr, rx_ram_valid, rx_ram_data)
   begin
     case addr is
       when "000" =>
         if lcr(7) = '1' then
           data_out <= dll;
-        elsif rx_count /= 0 then
+        elsif rx_ram_valid = '1' then
           data_out <= rx_ram_data(7 downto 0);
         else
           data_out <= (others => '0');
@@ -250,6 +251,7 @@ begin
   -- Synchronous dual-clock RAMs: writes occur in the producer domain, reads
   -- prefetch the current FIFO head in the consumer domain. RX is read on
   -- rising phi2 so RBR and LSR are ready before the falling bus edge.
+  -- Keep RBR validity stable across the falling edge that consumes the byte.
   tx_store <= '1' when nres = '1' and sel = '1' and rwb = '0' and
     addr = "000" and lcr(7) = '0' and
     ((fifo_en = '1' and tx_count < 16) or (fifo_en = '0' and tx_count = 0))
@@ -295,6 +297,11 @@ begin
     if rising_edge(phi2) then
       rx_ram_data <= rx_mem(to_integer(rx_rd(3 downto 0)));
       rx_ram_head <= rx_rd(3 downto 0);
+      if nres = '0' or rx_count = 0 then
+        rx_ram_valid <= '0';
+      else
+        rx_ram_valid <= '1';
+      end if;
     end if;
   end process;
 

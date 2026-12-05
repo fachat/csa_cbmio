@@ -12,6 +12,8 @@ This folder provides cycle-driven GHDL testbenches for:
 `make uart` includes an independent 115200-baud 8N1 input on each UART. It
 exercises the IIR, LSR data-ready and RBR receive-service sequence with FIFO
 disabled, at the four-byte FIFO trigger, and on a below-trigger FIFO timeout.
+It also drains an F8 escape sequence with repeated LSR reads and checks that
+RBR data remains stable immediately after the falling read edge.
 
 ## Script format
 

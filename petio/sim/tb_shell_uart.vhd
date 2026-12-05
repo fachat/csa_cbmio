@@ -114,7 +114,8 @@ begin
     end procedure;
     -- Sample read data during phi2 high, then allow read side effects at
     -- falling phi2 before releasing the select.
-    procedure read_reg(address : natural; variable value : out std_logic_vector(7 downto 0)) is
+    procedure read_reg(address : natural; variable value : out std_logic_vector(7 downto 0);
+                       check_hold : boolean := false) is
     begin
       wait until rising_edge(phi2);
       a <= std_logic_vector(to_unsigned(address, 12));
@@ -125,6 +126,9 @@ begin
       value := d;
       wait until falling_edge(phi2);
       wait for 20 ns;
+      if check_hold then
+        assert d = value report "RBR data changed immediately after the read edge" severity failure;
+      end if;
       niosel <= '1';
     end procedure;
     -- Check the start-to-first-data-bit period independently of the receiver.
@@ -163,6 +167,8 @@ begin
     variable start_time : time;
     variable base : natural;
     variable received : natural;
+    type byte_sequence is array (natural range <>) of std_logic_vector(7 downto 0);
+    constant f8_sequence : byte_sequence := (x"1B", x"5B", x"31", x"39", x"7E");
   begin
     wait for 2 us;
     nres <= '1';
@@ -487,7 +493,9 @@ begin
       read_reg(base + 5, v);
       assert v(0) = '1' and v(4 downto 1) = "0000"
         report "external receive LSR without FIFO" severity failure;
-      read_reg(base, v);
+      read_reg(base + 5, v);
+      assert v(0) = '1' report "second LSR read lost data-ready" severity failure;
+      read_reg(base, v, true);
       assert v = x"A5" report "external receive data without FIFO" severity failure;
       read_reg(base + 5, v);
       assert v(0) = '0' report "non-FIFO LSR.DR remained set" severity failure;
@@ -514,7 +522,9 @@ begin
       while v(0) = '1' loop
         assert received < 4 and v(4 downto 1) = "0000"
           report "unexpected FIFO data or line error" severity failure;
-        read_reg(base, v);
+        read_reg(base + 5, v);
+        assert v(0) = '1' report "second FIFO LSR read lost data-ready" severity failure;
+        read_reg(base, v, true);
         assert v = std_logic_vector(to_unsigned(16#30# + received, 8))
           report "FIFO receive data/order" severity failure;
         received := received + 1;
@@ -523,6 +533,25 @@ begin
       assert received = 4 report "FIFO drain ended prematurely" severity failure;
       read_reg(base + 2, v);
       assert v(0) = '1' and irq = '0' report "FIFO interrupt did not clear" severity failure;
+
+      -- A typical F8 escape sequence, drained with two LSR reads per byte.
+      for i in f8_sequence'range loop
+        send_external(port_index, f8_sequence(i));
+      end loop;
+      wait for 5 us;
+      read_reg(base + 2, v);
+      assert v(3 downto 0) = "0100" report "F8 receive interrupt" severity failure;
+      for i in f8_sequence'range loop
+        read_reg(base + 5, v);
+        assert v(0) = '1' and v(4 downto 1) = "0000"
+          report "F8 LSR before read" severity failure;
+        read_reg(base + 5, v);
+        assert v(0) = '1' report "F8 second LSR read" severity failure;
+        read_reg(base, v, true);
+        assert v = f8_sequence(i) report "F8 receive data/order" severity failure;
+      end loop;
+      read_reg(base + 5, v);
+      assert v(0) = '0' report "F8 FIFO did not empty" severity failure;
 
       -- A short message below the trigger is delivered by the IIR timeout.
       send_external(port_index, x"5A");
