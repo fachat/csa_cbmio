@@ -18,6 +18,10 @@ Note: this is a work in progress!
 
 ![The board](images/newboard.jpg)
 
+## WARNING
+
+There are known issues in the 1.0x and 1.1x boards - see below!
+
 ## Features
 
 ### UARTs
@@ -120,12 +124,16 @@ After my re-write, the VIA emulation passes
 
 ### Board 1.1A
 
+* WARNING: do NOT populate RN2 and RN3! I had a number of failures of the 75160 IEEE bus driver, that may be related to them. Still under investigation!
+* WARNING: the BOM has 74LVC245 for the bus drivers U2, U3, and the IEC driver U11. Those are not really bus receivers as they lack the hysteresis on the input. They need to be replaced with 74HCS245
 * When the FPGA boots, it does not do so when an RS232 connector is attached and the connection is active (e.g. serial port opened in minicom on the other end).
 This may be due to interferance of the input lines with the boot select lines, potentially the INIT_B line. Some re-ordering of the connections may be in order.
 * The I2C SDA and SCL lines are not connected to the keyboard connector
 
 ### Board 1.0A/B
 
+* WARNING: do NOT populate RN2 and RN3! I had a number of failures of the 75160 IEEE bus driver, that may be related to them. Still under investigation!
+* WARNING: the BOM has 74LVC245 for the bus drivers U2, U3, and the IEC driver U11. Those are not really bus receivers as they lack the hysteresis on the input. They need to be replaced with 74HCS245
 * Board 1.0A has the Phi2 input not on an FPGA global clock input, which makes it difficult to route inside the FPGA and is thus not supported
 This is fixed in 1.0B, by swapping it with an I/O that was at a global clock input
 * Both boards have an issue with the VSYNC in pin from the CPU board. The CPU outputs a push signal, but the CBMIO board expects a pull-down signal.
