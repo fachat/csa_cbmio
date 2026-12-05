@@ -111,6 +111,20 @@ I had to adapt it to the single Phi2 clock input though.
 In the meantime it has been mostly rewritten esp. in the timer and shift register parts, along the lines
 of the chip dissection from http://forum.6502.org .
 
+After my re-write, the VIA emulation passes
+
+* all the tests in [PET PIA/VIA test suite](https://github.com/fachat/pet_viapia_tests)
+* the VIA shift register bug test in [VIA shift register bug tests](https://github.com/fachat/via-sr-bugtest)
+
+## Known Issues
+
+### Board 1.1A
+
+* When the FPGA boots, it does not do so when an RS232 connector is attached and the connection is active (e.g. serial port opened in minicom on the other end).
+This may be due to interferance of the input lines with the boot select lines, potentially the INIT_B line. Some re-ordering of the connections may be in order.
+* The I2C SDA and SCL lines are not connected to the keyboard connector
+
+
 ## Thanks
 
 Many thanks go to Frank "androSID" Wolf and Dieter "ttlworks" Müller from the
