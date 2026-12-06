@@ -5705,9 +5705,9 @@
 		)
 		(uuid "7404a22d-bc48-4257-94cf-1a813234dc60")
 	)
-	(text "V1.1A:\n- VDRIVE input from CPU board. \n  Note: UltraCPU has push driver, not working\n  with O.C. circuit here. Needs separate input\n  with O.C. driver\n- also, Graphics output to UltraCPU board\n- Add joystick switch from UltiPET, but without\n  protection diodes"
+	(text "V1.1A:\n- VDRIVE input from CPU board. \n  Note: UltraCPU has push driver, not working\n  with O.C. circuit here. Needs separate input\n  with O.C. driver\n- also, Graphics output to UltraCPU board\n- Add joystick switch from UltiPET, but without\n  protection diodes\nV1.1B\n- Update beeper footprint and part"
 		(exclude_from_sim no)
-		(at 303.53 232.41 0)
+		(at 304.8 230.505 0)
 		(effects
 			(font
 				(size 2.54 2.54)
@@ -5810,7 +5810,7 @@
 		)
 		(uuid "c1ccf93e-25eb-44dc-94e2-65d516d8f87f")
 	)
-	(text "CSA-CBMIO-V1.1A-20260824"
+	(text "CSA-CBMIO-V1.1B-20261206"
 		(exclude_from_sim no)
 		(at 337.82 273.05 0)
 		(effects
@@ -11895,7 +11895,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Buzzer_Beeper:MagneticBuzzer_StarMicronics_TMX-H"
+		(property "Footprint" "csa_petio_v1:PIEZOBEEPER_1"
 			(at 289.56 157.48 0)
 			(hide yes)
 			(show_name no)
@@ -11917,7 +11917,18 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "Description" "TMB12A05"
+			(at 289.56 157.48 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C49246931"
 			(at 289.56 157.48 0)
 			(hide yes)
 			(show_name no)

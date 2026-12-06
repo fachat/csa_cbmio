@@ -3241,7 +3241,7 @@
 		)
 		(uuid "86e94b53-9db6-4f1b-b3b2-0a13c00a513b")
 	)
-	(text "CSA-CBMIO-V1.0B-20250825"
+	(text "CSA-CBMIO-V1.1B-20261206"
 		(exclude_from_sim no)
 		(at 209.042 185.674 0)
 		(effects
@@ -3252,7 +3252,7 @@
 		)
 		(uuid "f7a83786-4868-48d0-af40-2b95cb310f44")
 	)
-	(text "1.0B:\n- fix 74lvc8t245 footprint"
+	(text "1.0B:\n- fix 74lvc8t245 footprint\n1.1B;\n- use 74HCS245 instead of LVC245"
 		(exclude_from_sim no)
 		(at 198.12 152.4 0)
 		(effects
@@ -5896,6 +5896,17 @@
 				)
 			)
 		)
+		(property "LCSC" "74HCS245"
+			(at 140.97 165.1 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "16"
 			(uuid "d2cb371f-f685-47e2-b933-7656c3a8b3eb")
 		)
@@ -6489,7 +6500,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "SN74LVC245APW"
+		(property "Value" "74HCS245"
 			(at 143.1133 101.6 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6523,6 +6534,17 @@
 			)
 		)
 		(property "Description" "8-Bit Single-Supply Bus Transceiver With 5V tolerant input voltage and 3-State Outputs 24mA, TSSOP-20"
+			(at 140.97 119.38 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C3587506"
 			(at 140.97 119.38 0)
 			(hide yes)
 			(show_name no)

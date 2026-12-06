@@ -11751,7 +11751,7 @@
 		)
 		(uuid "e23342be-b2c9-437c-9bb5-1c61a89b6eb4")
 	)
-	(text "V1.1A:\n- Adding a 74LVC165 to clock in keyboard\n  input instead of 8 parallel gives\n  5 more free I/O for Par ATNA, joy setup, ...\n- separate connectors for PET and UPET\n  keyboards\n- UPET kbd -> restore key to NMI\n- Replace U14 with U10E + pullup\n- Parallel ATNA handling\nV1.1B:\n- Add I2C connections to keyboard\n- Note to not populate RN2 and RN3"
+	(text "V1.1A:\n- Adding a 74LVC165 to clock in keyboard\n  input instead of 8 parallel gives\n  5 more free I/O for Par ATNA, joy setup, ...\n- separate connectors for PET and UPET\n  keyboards\n- UPET kbd -> restore key to NMI\n- Replace U14 with U10E + pullup\n- Parallel ATNA handling\nV1.1B:\n- Add I2C connections to keyboard\n- Note to not populate RN2 and RN3\n- use 74HCS245 instead of LVC245"
 		(exclude_from_sim no)
 		(at 336.55 307.34 0)
 		(effects
@@ -24302,7 +24302,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "SN74LVC245APW"
+		(property "Value" "74HCS245"
 			(at 132.9533 19.685 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -24336,6 +24336,17 @@
 			)
 		)
 		(property "Description" "8-Bit Single-Supply Bus Transceiver With 5V tolerant input voltage and 3-State Outputs 24mA, TSSOP-20"
+			(at 130.81 37.465 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C3587506"
 			(at 130.81 37.465 0)
 			(hide yes)
 			(show_name no)
@@ -27509,7 +27520,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "csa_petio_v1:DIN6PIEC"
+		(property "Footprint" "footprints:DIN6PIEC_1"
 			(at 81.28 40.005 0)
 			(hide yes)
 			(show_name no)
