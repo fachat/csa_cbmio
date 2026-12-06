@@ -5738,7 +5738,7 @@
 		)
 		(uuid "99e1ae28-8cfd-4160-9bce-aed359eae257")
 	)
-	(text "CSA-CBMIO-V1.1B"
+	(text "CSA-CBMIO-V1.2A"
 		(exclude_from_sim no)
 		(at 335.788 260.858 0)
 		(effects
@@ -11144,6 +11144,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C8692"
+			(at 138.43 262.6359 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "9"
 			(uuid "8719afb9-df94-46ef-9145-a24b4e511105")
 		)
@@ -11555,6 +11566,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C492410"
+			(at 280.67 201.9299 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "2"
 			(uuid "36be7619-6bee-4993-bcec-c6ca08ff6e47")
 		)
@@ -11629,6 +11651,17 @@
 		)
 		(property "Description" "CMOS triple 2-channel analog multiplexer/demultiplexer, TSSOP-16/DIP-16/SOIC-16"
 			(at 344.17 57.15 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C6742"
+			(at 348.9041 36.83 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -11751,6 +11784,17 @@
 		)
 		(property "Description" "Single NAND Gate, Low-Voltage CMOS"
 			(at 243.84 162.56 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C8185"
+			(at 255.27 156.1398 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12134,6 +12178,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C513512"
+			(at 223.52 200.66 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "5"
 			(uuid "e1de913f-1466-4457-862a-9967ab91d692")
 		)
@@ -12250,6 +12305,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C513512"
+			(at 243.84 200.66 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "5"
 			(uuid "e1de913f-1466-4457-862a-9967ab91d693")
 		)
@@ -12357,6 +12423,17 @@
 		)
 		(property "Description" ""
 			(at 68.58 157.48 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C2677502"
+			(at 68.58 144.78 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12788,6 +12865,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C2677502"
+			(at 68.58 172.72 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "10"
 			(uuid "866f3f81-0a7b-4786-8303-242106f041da")
 		)
@@ -12892,6 +12980,17 @@
 		)
 		(property "Description" "CMOS triple 2-channel analog multiplexer/demultiplexer, TSSOP-16/DIP-16/SOIC-16"
 			(at 344.17 101.6 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C6742"
+			(at 348.9041 81.28 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13181,6 +13280,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C23162"
+			(at 236.22 201.9299 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "f0cec7e7-c6a8-42a1-9473-884f4452f700")
 		)
@@ -13330,6 +13440,17 @@
 		)
 		(property "Description" ""
 			(at 68.58 215.9 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C2677502"
+			(at 68.58 203.2 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13518,6 +13639,17 @@
 		)
 		(property "Description" ""
 			(at 68.58 129.54 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C2677502"
+			(at 68.58 116.84 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14220,6 +14352,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C49678"
+			(at 261.874 45.339 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "2"
 			(uuid "6a8fc488-a305-4b77-a683-82955946b03d")
 		)
@@ -14302,6 +14445,17 @@
 				)
 			)
 		)
+		(property "LCSC" "C8692"
+			(at 115.57 108.2039 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "9"
 			(uuid "99731d15-d610-4b04-add0-ec5ab1f0d581")
 		)
@@ -14360,7 +14514,7 @@
 				(justify left bottom)
 			)
 		)
-		(property "Value" "10"
+		(property "Value" "180"
 			(at 261.62 165.862 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14371,7 +14525,7 @@
 				(justify left bottom)
 			)
 		)
-		(property "Footprint" "csa_petio_v1:0207_10"
+		(property "Footprint" "Resistor_SMD:R_1206_3216Metric_Pad1.30x1.75mm_HandSolder"
 			(at 265.43 162.56 0)
 			(hide yes)
 			(show_name no)
@@ -14393,8 +14547,19 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "Description" "Limit current to 30mA through beeper at 5V"
 			(at 265.43 162.56 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C4410"
+			(at 261.62 161.0614 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14476,6 +14641,17 @@
 		)
 		(property "Description" ""
 			(at 186.69 146.05 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C5157635"
+			(at 184.15 166.37 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14623,6 +14799,17 @@
 		)
 		(property "Description" ""
 			(at 269.24 45.72 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C49678"
+			(at 270.764 45.339 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -15132,6 +15319,17 @@
 		)
 		(property "Description" ""
 			(at 175.26 218.44 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C7501247"
+			(at 182.88 226.0599 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)

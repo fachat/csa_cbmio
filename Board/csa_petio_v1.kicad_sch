@@ -17,7 +17,7 @@
 		)
 		(uuid "6ba97838-558a-4735-ac97-64fd0f6c9310")
 	)
-	(text "CSA-CBMIO-V1.1B"
+	(text "CSA-CBMIO-V1.2A"
 		(exclude_from_sim no)
 		(at 414.02 302.26 0)
 		(effects
