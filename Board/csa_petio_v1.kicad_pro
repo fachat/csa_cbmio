@@ -94,14 +94,6 @@
           ""
         ],
         [
-          "malformed_courtyard|68559600|153504900|006852cf-00df-42ee-9ba7-c00db4873140|00000000-0000-0000-0000-000000000000",
-          ""
-        ],
-        [
-          "malformed_courtyard|68559600|56502300|006852cf-00df-42ee-9ba7-c00db4873140|00000000-0000-0000-0000-000000000000",
-          ""
-        ],
-        [
           "starved_thermal|224028000|70231400|fb576f14-4cc0-4c90-8eee-9b1115d585ad|9ec28abf-5011-40df-843a-ab5358dab653|B.Cu",
           ""
         ]
@@ -208,6 +200,7 @@
         {
           "td_allow_use_two_tracks": true,
           "td_curve_segcount": 0,
+          "td_enabled": false,
           "td_height_ratio": 1.0,
           "td_length_ratio": 0.5,
           "td_maxheight": 2.0,
@@ -219,6 +212,7 @@
         {
           "td_allow_use_two_tracks": true,
           "td_curve_segcount": 0,
+          "td_enabled": false,
           "td_height_ratio": 1.0,
           "td_length_ratio": 0.5,
           "td_maxheight": 2.0,
@@ -230,6 +224,7 @@
         {
           "td_allow_use_two_tracks": true,
           "td_curve_segcount": 0,
+          "td_enabled": false,
           "td_height_ratio": 1.0,
           "td_length_ratio": 0.5,
           "td_maxheight": 2.0,
@@ -527,6 +522,7 @@
       "pin_to_pin": "warning",
       "power_pin_not_driven": "error",
       "same_local_global_label": "warning",
+      "same_local_global_power": "warning",
       "similar_label_and_power": "warning",
       "similar_labels": "warning",
       "similar_power": "warning",
@@ -576,8 +572,8 @@
     "meta": {
       "version": 5
     },
-    "net_colors": null,
-    "netclass_assignments": null,
+    "net_colors": {},
+    "netclass_assignments": {},
     "netclass_patterns": []
   },
   "pcbnew": {
@@ -720,7 +716,7 @@
         "uuid": "e52c695d-6540-4a56-9880-06c7d9f215a5"
       }
     ],
-    "used_designators": "D12,D15-17,D27-35,D37-47,C41,C147,C150,C171-172,#V22,#V28,#V44,#V56,#V58-59,P3,P8,J3-6,X1,X7-8,R10,R47-48,R68-72,R82,#SUPPLY2,#SUPPLY13,#SUPPLY15,#SUPPLY18,#SUPPLY20-21,#GND30,#GND44-45,#GND47,#GND56,#GND86,#GND93-94,#GND118,#GND126,#GND144-145,#GND159-160,Q4,U14,U24-27",
+    "used_designators": "#GND30,#GND44-45,#GND47,#GND56,#GND86,#GND93-94,#GND118,#GND126,#GND144-145,#GND159-160,#SUPPLY2,#SUPPLY13,#SUPPLY15,#SUPPLY18,#SUPPLY20-21,#V22,#V28,#V44,#V56,#V58-59,C41,C147,C150,C171-172,D12,D15-17,D27-35,D37-47,J3-6,P3,P8,Q4,R10,R47-50,R68-72,R82,U14,U24-27,X1,X7-8",
     "variants": []
   },
   "sheets": [
