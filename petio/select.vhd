@@ -40,7 +40,8 @@ entity ioselect is
            via1 : out  STD_LOGIC;
            via2 : out  STD_LOGIC;
            uart1 : out  STD_LOGIC;
-           uart2 : out  STD_LOGIC);
+           uart2 : out  STD_LOGIC;
+           i2c : out STD_LOGIC);
 end ioselect;
 
 architecture Behavioral of ioselect is
@@ -60,6 +61,7 @@ begin
 		via2 <= '0';
 		uart1	<= '0';
 		uart2 <= '0';
+		i2c <= '0';
 
 		-- check reset, iosel
 		if (nres = '1' and niosel = '0') then
@@ -70,22 +72,23 @@ begin
 					and A(8) = iopage) then
 				-- select
 				case A(7 downto 3) is
+				when "00001" =>
+					if A(2) = '1' then
+						i2c <= '1';
+						nbe <= '0';
+					end if;
 				when "00010" =>
 					pia1 <= '1';
 					nbe <= '0';
 				when "00011" =>
-					if (A(2) = '0') then
-						uart1 <= '1';
-						nbe <= '0';
-					end if;
+					uart1 <= '1';
+					nbe <= '0';
 				when "00100" =>
 					pia2 <= '1';
 					nbe <= '0';
 				when "00101" =>
-					if (A(2) = '0') then
-						uart2 <= '1';
-						nbe <= '0';
-					end if;
+					uart2 <= '1';
+					nbe <= '0';
 				when "01000" =>
 					via1 <= '1';
 					nbe <= '0';

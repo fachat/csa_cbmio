@@ -48,6 +48,13 @@ entity Shell is
 		spimiso: in std_logic;
 		spiclk: out std_logic;
 		
+		-- I2C (3.3V)
+		sda: inout std_logic;
+		scl: inout std_logic;
+		
+		-- RS232 clock in 
+		ser_clk: in std_logic;
+		
 		-- "left" rs232
 		lcts: in std_logic;
 		lrts: out std_logic;
@@ -75,7 +82,7 @@ entity Shell is
 		c1mtr: out std_logic;
 		
 		-- userport
-		up: inout std_logic_vector(13 downto 0);
+		up: inout std_logic_vector(14 downto 0);
 		
 		-- serial IEC
 		datain: in std_logic;
@@ -89,7 +96,10 @@ entity Shell is
 		
 		-- keyboard
 		ksel: out std_logic_vector(3 downto 0);
-		kin: in std_logic_vector(7 downto 0);
+		--kin: in std_logic_vector(7 downto 0);
+		kin_clk: out std_logic;
+		kin_latch: out std_logic;
+		kin_q7: in std_logic;
 		
 		-- IEEE488
 		dio: inout std_logic_vector(7 downto 0);
@@ -102,7 +112,8 @@ entity Shell is
 		atn: inout std_logic;
 		psrq: inout std_logic;
 		te: out std_logic;
-		dc: out std_logic
+		dc: out std_logic;
+		atna_out: out std_logic
 	);
 end Shell;
 
@@ -117,8 +128,6 @@ architecture Behavioral of Shell is
 	signal phi2_clk: std_logic;
 	signal phi2_ibuf: std_logic;
 	
-	signal int_out: std_logic;
-	signal uart_nres: std_logic;
 
 	-- IEEE488 signals output from PET (depends on direction)
 	signal ieee_is_out: std_logic;	-- 1 when sending from host (us) to device (on bus)
@@ -133,6 +142,9 @@ architecture Behavioral of Shell is
 	-- Serial IEC
 	signal fserdir: std_logic;
 	
+	-- keyboard 
+	signal kin: std_logic_vector(7 downto 0);
+
 	-- components and related signals
 	
 	component ioselect is
@@ -146,8 +158,13 @@ architecture Behavioral of Shell is
            via1 : out  STD_LOGIC;
            via2 : out  STD_LOGIC;
            uart1 : out  STD_LOGIC;
-           uart2 : out  STD_LOGIC);	
+           uart2 : out  STD_LOGIC;
+           i2c : out STD_LOGIC);
 	end component;
+
+	signal i2c_sel: std_logic;
+	signal i2c_irq: std_logic;
+	signal i2c_dout: std_logic_vector(7 downto 0);
 
 	signal pia1_sel: std_logic;
 	signal pia1_irq: std_logic;
@@ -231,12 +248,10 @@ architecture Behavioral of Shell is
 	
 	signal uart1_sel: std_logic;
 	signal uart1_irq: std_logic;
-	signal uart1_din: std_logic_vector(7 downto 0);
 	signal uart1_dout: std_logic_vector(7 downto 0);
 
 	signal uart2_sel: std_logic;
 	signal uart2_irq: std_logic;
-	signal uart2_din: std_logic_vector(7 downto 0);
 	signal uart2_dout: std_logic_vector(7 downto 0);
 	
 	component pia6520 is
@@ -275,8 +290,6 @@ architecture Behavioral of Shell is
 			data_in     : in  std_logic_vector(7 downto 0);
 			data_out    : out std_logic_vector(7 downto 0);
 
---			phi2_ref    : out std_logic;
-
 			-- pio --
 			port_a_o    : out std_logic_vector(7 downto 0);
 			port_a_t    : out std_logic_vector(7 downto 0);
@@ -303,6 +316,8 @@ architecture Behavioral of Shell is
 
 			irq         : out std_logic );
 	end component;
+
+	-- helper components
 	
 	component ieeedir is
     Port ( 
@@ -316,72 +331,36 @@ architecture Behavioral of Shell is
 	 );
 	end component;
 
-	component uart_shell is
-    Port ( phi2 : in  STD_LOGIC;
-           qclk : in  STD_LOGIC;
-           rwb : in  STD_LOGIC;
-           nres : in  STD_LOGIC;
-			  sel : in STD_LOGIC;
-           addr : in  STD_LOGIC_VECTOR (2 downto 0);
-           din : in  STD_LOGIC_VECTOR (7 downto 0);
-           dout : out  STD_LOGIC_VECTOR (7 downto 0);
-           irq : out  STD_LOGIC;
-           rx : in  STD_LOGIC;
-           tx : out  STD_LOGIC;
-           cts : in  STD_LOGIC;
-           rts : out  STD_LOGIC;
-           dsr : in  STD_LOGIC;
-           dtr : out  STD_LOGIC;
-           ri : in  STD_LOGIC;
-           dcd : in  STD_LOGIC);
+	component key_deser is
+    Port ( 
+           phi2 : in  STD_LOGIC;
+           shift_clk : in  STD_LOGIC;
+           kin_q7 : in  STD_LOGIC;
+           kin_latch : out  STD_LOGIC;
+           kin_clk : out  STD_LOGIC;
+			  kin : out STD_LOGIC_VECTOR(7 downto 0)
+	 );
 	end component;
 
-	-- test timer (50Hz)
-	signal test_counter: std_logic_vector(15 downto 0);
-	-- test
-	signal ign_rtx: std_logic;
-	signal ign_rrts: std_logic;
-	
 	-- which I/O page to use (either 8 or 9)
 	signal iopage: std_logic;
 	
-	-- divider for qclk
-	signal qclk_cnt: std_logic_vector(7 downto 0);
-	signal qclk_div: std_logic;
-	
 begin
 
---	-- phi2 is a CLK signal
---	-- phi2_int isn't
---	phi2_ibufg: IBUFG
---		port map (
---			I => phi2,
---			O => phi2_ibuf
---		);
---	phi2_bufg: BUFG
---		port map (
---			I => phi2_ibuf,
---			O => phi2_clk
---		);
 	
 	phi2_int <= phi2; --phi2_ibuf;
 	
---	phi2_int <= phi2;
---	phi2_clk <= phi2;
-	
-	rtx <= '1' when via1_sel ='1' and A(3 downto 0) = X"6" else '0';
-	rrts <= qclk_div; --nbe_out; --D_in(2);
-	iopage <= rcts;
+	-- $e8xx or $e9xx
+	iopage <= '0';
 		
 	irq <= pia1_irq 
 		or pia2_irq 
 		or via1_irq 
 		or uart1_irq
 		or uart2_irq
-		or int_out;
+		or i2c_irq;
 	
 	res <= not(nres);
-	--uart_nres <= nres and qclk_locked;
 	
 	D_in <= D;
 	D <= (others => 'Z') when rwb = '0'
@@ -392,10 +371,19 @@ begin
 			else via2_dout when via2_sel = '1'
 			else uart1_dout when uart1_sel = '1'
 			else uart2_dout when uart2_sel = '1'
+			else i2c_dout when i2c_sel = '1'
 			else "11101000";	-- open bus pattern $e8
 			--else (others => 'X');
 
 	-- I/O
+
+	i2c_c: entity work.pca9665_master
+	port map (
+		clk => ser_clk, phi2 => phi2_int, nres => nres,
+		sel => i2c_sel, rwb => rwb, addr => A(1 downto 0),
+		data_in => D_in, data_out => i2c_dout, irq => i2c_irq,
+		scl => scl, sda => sda
+	);
 	
 	-- userport (inputs)
 	up(8) <= 'Z';
@@ -426,39 +414,24 @@ begin
 	ifc <= '1';
 	psrq <= 'Z';
 
-	ndac <= ndac_out when ieee_is_out = '0' else 'Z';
-	nrfd <= nrfd_out when ieee_is_out = '0' else 'Z';
-	dav <= dav_out when ieee_is_out = '1' else 'Z';
-	eoi <= eoi_out when ieee_is_out = '1' else 'Z';
+	ndac <= '0' when ndac_out='0' and ieee_is_out = '0' else 'Z';
+	nrfd <= '0' when nrfd_out='0' and ieee_is_out = '0' else 'Z';
+	dav <= '0' when dav_out='0' and ieee_is_out = '1' else 'Z';
+	eoi <= '0' when eoi_out='0' and ieee_is_out = '1' else 'Z';
 	
-	dio(7 downto 0) <= dio_out when ieee_is_out = '1' else (others => 'Z');
+	dio(7) <= '0' when dio_out(7) = '0' and ieee_is_out = '1' else 'Z';
+	dio(6) <= '0' when dio_out(6) = '0' and ieee_is_out = '1' else 'Z';
+	dio(5) <= '0' when dio_out(5) = '0' and ieee_is_out = '1' else 'Z';
+	dio(4) <= '0' when dio_out(4) = '0' and ieee_is_out = '1' else 'Z';
+	dio(3) <= '0' when dio_out(3) = '0' and ieee_is_out = '1' else 'Z';
+	dio(2) <= '0' when dio_out(2) = '0' and ieee_is_out = '1' else 'Z';
+	dio(1) <= '0' when dio_out(1) = '0' and ieee_is_out = '1' else 'Z';
+	dio(0) <= '0' when dio_out(0) = '0' and ieee_is_out = '1' else 'Z';
 	
-	----------------------------------------------------
-	-- fake interrupt as long as pia int does not seem to work
+	--dio(7 downto 0) <= dio_out when ieee_is_out = '1' else (others => 'Z');
 	
-	fake_int: block
-		signal int_cnt: std_logic_vector(15 downto 0);
-	begin
-	  int_p: process(phi2_int, nres)
-	  begin
-		if  (falling_edge(phi2_int)) then
-			if (nres = '0') then
-				int_cnt <= (others => '0');
-			elsif (int_cnt > 20000) then
-				int_cnt <= (others => '0');
-			else
-				int_cnt <= int_cnt + 1;
-			end if;
-		end if;
-		if (rising_edge(phi2_int)) then
-			if (int_cnt < 100) then
-				int_out <= '1';
-			else
-				int_out <= '0';
-			end if;
-		end if;
-	  end process;
-	end block fake_int;
+	-- needs to be zero, so NRFD/NDAC are not pulled low by the inverter
+	atna_out <= '0';
 	
 	----------------------------------------------------
 
@@ -689,6 +662,9 @@ begin
 	
 	via2_din <= D_in;
 	
+	-- joystick switch
+	up(14) <= via2_ca2_out when via2_ca2_dir = '1' else 'Z';
+	
 	-- serial IEC bus
 	-- TODO: satna, fast bus
 	satnout 	<= via2_pb_out(3);
@@ -696,9 +672,9 @@ begin
 	
 	dataout 	<= via2_pb_out(5) or not(via2_cb2_out) when fserdir = '0' 
 				else via2_pb_out(5);	
---	srqout <= not(via2_cb1_out) when fserdir = '0' 
---				else '0';
-	srqout <= '0';
+	srqout <= not(via2_cb1_out) when fserdir = '0' 
+				else '0';
+	--	srqout <= '0';
 	
 	fserdir <= via2_pb_out(0);
 	
@@ -718,56 +694,23 @@ begin
 
 	----------------------------------------------------
 	
---	uart1: uart_shell 
---    Port map ( 
---				phi2_int,
---				qclk,
---				rwb,
---				uart_nres,
---				uart1_sel,
---				A(2 downto 0),
---				uart1_din,
---				uart1_dout,
---				uart1_irq,
---				lrx,
---				ltx,
---				lcts,
---				lrts,
---				ldsr,
---				ldtr,
---				lri,
---				ldcd
---	);
+	uart1: entity work.uart16550
+	port map (
+		clk => ser_clk, phi2 => phi2_int, nres => nres, sel => uart1_sel,
+		rwb => rwb, addr => A(2 downto 0), data_in => D_in,
+		data_out => uart1_dout, irq => uart1_irq,
+		rx => lrx, tx => ltx, cts => lcts, rts => lrts,
+		dsr => ldsr, dtr => ldtr, ri => lri, dcd => ldcd
+	);
 
-	uart1_din <= D_in;
-
---	uart2: uart_shell 
---    Port map ( 
---				phi2_int,
---				qclk,
---				rwb,
---				uart_nres,
---				uart2_sel,
---				A(2 downto 0),
---				uart2_din,
---				uart2_dout,
---				uart2_irq,
---				rrx,
---				ign_rtx,
---				rcts,
---				ign_rrts,
---				rdsr,
---				rdtr,
---				'0',
---				'0'
---	);
-
-	ltx <= '1';
-	ldtr <= '1';
-	rdtr <= '1';
-	lrts <= '1';
-
-	uart2_din <= D_in;
+	uart2: entity work.uart16550
+	port map (
+		clk => ser_clk, phi2 => phi2_int, nres => nres, sel => uart2_sel,
+		rwb => rwb, addr => A(2 downto 0), data_in => D_in,
+		data_out => uart2_dout, irq => uart2_irq,
+		rx => rrx, tx => rtx, cts => rcts, rts => rrts,
+		dsr => rdsr, dtr => rdtr, ri => '1', dcd => '1'
+	);
 	
 	----------------------------------------------------
 
@@ -780,6 +723,16 @@ begin
 		dav,
 		nrfd,
 		ieee_is_out
+	);
+
+	key_deser_c: key_deser
+	port map(
+           phi2 		=> phi2,
+           shift_clk => ser_clk,
+           kin_q7 	=> kin_q7,
+           kin_latch => kin_latch,
+           kin_clk	=> kin_clk,
+			  kin 		=> kin
 	);
 	
 	-- IO select
@@ -795,7 +748,8 @@ begin
 		via1_sel,
 		via2_sel,
 		uart1_sel,
-		uart2_sel
+		uart2_sel,
+		i2c_sel
 	);
 	
 	nbe <= nbe_out;

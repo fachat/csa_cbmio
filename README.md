@@ -18,8 +18,90 @@ Note: this is a work in progress!
 
 ![The board](images/newboard.jpg)
 
+## WARNING
+
+There are known issues in the 1.0x and 1.1x boards - see below!
+
 ## Features
 
+### UARTs
+
+Two 16550-compatible UARTs are mapped at `$E818–$E81F` (left) and
+`$E828–$E82F` (right). Their CPU register interface uses `phi2`; the
+18.432 MHz `ser_clk` must run for serial transfers and FIFO reset
+synchronization. Both UART interrupts feed the shared `irq` output.
+
+| Offset | Read | Write |
+|---|---|---|
+| 0 | Receive buffer (RBR) | Transmit holding register (THR) |
+| 1 | Interrupt enable (IER) | Interrupt enable |
+| 2 | Interrupt identification (IIR) | FIFO control (FCR) |
+| 3 | Line control (LCR) | Line control |
+| 4 | Modem control (MCR) | Modem control |
+| 5 | Line status (LSR) | — |
+| 6 | Modem status (MSR) | — |
+| 7 | Scratch register | Scratch register |
+
+With LCR bit 7 (DLAB) set, offsets 0 and 1 instead access the low and high
+baud divisor bytes. The UART internally divides `ser_clk` by 10, so the baud
+rate is `1,843,200 / (16 * divisor)`; a zero
+divisor stops the baud generator. The UART supports 5–8 data bits, parity,
+break, 1/1.5/2 stop bits, internal loopback, and 16-byte transmit and receive
+FIFOs. FIFO receive trigger levels are 1, 4, 8 and 14 bytes. FCR DMA mode
+has no external DMA interface. Modem inputs and RTS/DTR outputs are active
+low; the right port's unconnected RI and DCD inputs are inactive.
+
+For example, the standard divisors 1 and 12 select 115,200 and 9,600 baud
+respectively.
+
+The TX and RX FIFOs use inferred dual-clock synchronous memories, with RX
+prefetched on rising `phi2` for a read completed on the falling edge. RX error
+summary bits use a separate synchronized bitmap. The write pointer is delayed
+one extra `phi2` cycle before received data is reported as available so that
+the summary can cross clock domains. Block-RAM versus distributed-RAM mapping
+depends on the synthesis tool and its settings; no vendor primitives are used.
+
+### I²C controller
+
+The PETIO 1.1A gateware maps a PCA9665-style **master** controller at
+`$E80C–$E80F`. SCL and SDA are open-drain 3.3 V signals and need external
+pull-ups. The controller supports byte and 68-byte buffered master
+transmit/receive, clock stretching, arbitration loss, bus timeouts and
+software reset. It does not implement slave addressing or slave transfers;
+the own-address register is retained for software compatibility.
+
+| Address | Read | Write |
+|---|---|---|
+| `$E80C` | I2CSTA status | INDPTR indirect-register selector |
+| `$E80D` | I2CDAT data/buffer | I2CDAT data/buffer |
+| `$E80E` | Selected indirect register | Selected indirect register |
+| `$E80F` | I2CCON control | I2CCON control (clears SI) |
+
+The indirect selectors are 0: count, 1: own address, 2: SCL low time,
+3: SCL high time, 4: timeout, 5: software reset, and 6: bus mode.
+Write `A5`, then `5A`, to the software-reset register to reset the
+controller. In buffered mode, write the count before filling the transmit
+buffer; writing the count resets the buffer pointer. Received data can be
+read sequentially after SI is set. The shared `irq` output is asserted when
+ENSIO and SI are both set.
+
+The buffer has synchronous read and write ports suitable for inferred FPGA
+block RAM. Its read data is available on the next `ser_clk` edge after the
+buffer pointer changes, before the next 6502 bus cycle. The synthesis
+ISE project selects block RAM for inferred memories; other synthesis flows
+may choose distributed RAM unless configured otherwise.
+
+The controller uses the board's 18.432 MHz `ser_clk` (X1 on the 1.1A
+schematic); it needs this clock even when the CPU is idle. SCL timing
+registers are converted from the PCA9665's nominal 28.5 MHz oscillator
+counts and rounded up. Synchronizer and state-machine delays make the
+actual frequency lower than the datasheet formula, especially at the fastest
+settings; exact PCA9665 clock rates and Turbo-mode throughput are not
+guaranteed. After setting ENSIO, allow approximately 550 µs for startup.
+
+The implementation was written using the
+[NXP PCA9665/PCA9665A data sheet, Rev. 4, 29 September 2011](https://www.nxp.com/docs/en/data-sheet/PCA9665.pdf),
+sections 7 and 8, as the register and protocol reference.
 
 ## Contributions
 
@@ -33,14 +115,29 @@ I had to adapt it to the single Phi2 clock input though.
 In the meantime it has been mostly rewritten esp. in the timer and shift register parts, along the lines
 of the chip dissection from http://forum.6502.org .
 
-### UART 16550
+After my re-write, the VIA emulation passes
 
-The UART seems to be a common 16550 core, made for the Wishbone bus.
-it is taken from the Microwatt project https://github.com/antonblanchard/microwatt
-and seems to originate from http://www.opencores.org/cores/uart16550/ but that page is not found anymore.
+* all the tests in [PET PIA/VIA test suite](https://github.com/fachat/pet_viapia_tests)
+* the VIA shift register bug test in [VIA shift register bug tests](https://github.com/fachat/via-sr-bugtest)
 
-I again had to adapt it to the 6502 bus interface.
+## Known Issues
 
+### Board 1.1A
+
+* WARNING: do NOT populate RN2 and RN3! I had a number of failures of the 75160 IEEE bus driver, that may be related to them. Still under investigation!
+* WARNING: the BOM has 74LVC245 for the bus drivers U2, U3, and the IEC driver U11. Those are not really bus receivers as they lack the hysteresis on the input. They need to be replaced with 74HCS245
+* When the FPGA boots, it does not do so when an RS232 connector is attached and the connection is active (e.g. serial port opened in minicom on the other end).
+This may be due to interferance of the input lines with the boot select lines, potentially the INIT_B line. Some re-ordering of the connections may be in order.
+* The I2C SDA and SCL lines are not connected to the keyboard connector
+
+### Board 1.0A/B
+
+* WARNING: do NOT populate RN2 and RN3! I had a number of failures of the 75160 IEEE bus driver, that may be related to them. Still under investigation!
+* WARNING: the BOM has 74LVC245 for the bus drivers U2, U3, and the IEC driver U11. Those are not really bus receivers as they lack the hysteresis on the input. They need to be replaced with 74HCS245
+* Board 1.0A has the Phi2 input not on an FPGA global clock input, which makes it difficult to route inside the FPGA and is thus not supported
+This is fixed in 1.0B, by swapping it with an I/O that was at a global clock input
+* Both boards have an issue with the VSYNC in pin from the CPU board. The CPU outputs a push signal, but the CBMIO board expects a pull-down signal.
+Therefore, the input cannot be used. The gateware contains a fake 50Hz interrupt instead. This is fixed from 1.1 on.
 
 ## Thanks
 
