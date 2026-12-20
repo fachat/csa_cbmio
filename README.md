@@ -107,18 +107,22 @@ sections 7 and 8, as the register and protocol reference.
 
 ### VIA 6522
 
-The VIA6522 is coming from Rhialto's Mega65 code at https://github.com/Rhialto/MegaPET/blob/rhialto/CORE/PET2001_MiSTer/rtl/via6522.vhd
-which in turns originates from Gideon Zweijtzer.
+The VIA6522 is coming from [Rhialto's Mega65 code](https://github.com/Rhialto/MegaPET/blob/rhialto/CORE/PET2001_MiSTer/rtl/via6522.vhd),
+which in turn seems to originate from Gideon Zweijtzer.
 
 I had to adapt it to the single Phi2 clock input though.
 
 In the meantime it has been mostly rewritten esp. in the timer and shift register parts, along the lines
-of the chip dissection from http://forum.6502.org .
+of the [VIA chip dissection from the 6502.org forum](https://6502.org/forum/viewtopic.php?f=4&t=7241) and with
+the help of [Dag Lem's reDIP VIA gateware](https://github.com/daglem/reDIP-CIA).
 
 After my re-write, the VIA emulation passes
 
 * all the tests in [PET PIA/VIA test suite](https://github.com/fachat/pet_viapia_tests)
 * the VIA shift register bug test in [VIA shift register bug tests](https://github.com/fachat/via-sr-bugtest)
+
+In the process of re-creating the VIA I accidently re-implemented the VIA Shift Register bug - and fixed it.
+See the details in my [VIA Shift Register Bug analysis](https://extrapages.de/archives/20261212-VIA-SR-Bug.html)
 
 ## Known Issues
 
@@ -129,6 +133,7 @@ After my re-write, the VIA emulation passes
 * When the FPGA boots, it does not do so when an RS232 connector is attached and the connection is active (e.g. serial port opened in minicom on the other end).
 This may be due to interferance of the input lines with the boot select lines, potentially the INIT_B line. Some re-ordering of the connections may be in order.
 * The I2C SDA and SCL lines are not connected to the keyboard connector
+* On the DB9 connector, RI and DCD are swapped
 
 ### Board 1.0A/B
 
@@ -138,6 +143,7 @@ This may be due to interferance of the input lines with the boot select lines, p
 This is fixed in 1.0B, by swapping it with an I/O that was at a global clock input
 * Both boards have an issue with the VSYNC in pin from the CPU board. The CPU outputs a push signal, but the CBMIO board expects a pull-down signal.
 Therefore, the input cannot be used. The gateware contains a fake 50Hz interrupt instead. This is fixed from 1.1 on.
+* On the DB9 connector, RI and DCD are swapped
 
 ## Thanks
 
