@@ -133,6 +133,7 @@ See the details in my [VIA Shift Register Bug analysis](https://extrapages.de/ar
 * When the FPGA boots, it does not do so when an RS232 connector is attached and the connection is active (e.g. serial port opened in minicom on the other end).
 This may be due to interferance of the input lines with the boot select lines, potentially the INIT_B line. Some re-ordering of the connections may be in order.
 * The I2C SDA and SCL lines are not connected to the keyboard connector
+* On the DB9 connector, RI and DCD are swapped
 
 ### Board 1.0A/B
 
@@ -142,6 +143,7 @@ This may be due to interferance of the input lines with the boot select lines, p
 This is fixed in 1.0B, by swapping it with an I/O that was at a global clock input
 * Both boards have an issue with the VSYNC in pin from the CPU board. The CPU outputs a push signal, but the CBMIO board expects a pull-down signal.
 Therefore, the input cannot be used. The gateware contains a fake 50Hz interrupt instead. This is fixed from 1.1 on.
+* On the DB9 connector, RI and DCD are swapped
 
 ## Thanks
 
