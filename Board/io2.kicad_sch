@@ -11850,7 +11850,7 @@
 		)
 		(uuid "8065fe13-7c95-4e3b-a466-25d4f80e1ced")
 	)
-	(text "CSA-CBMIO-V1.1B-20261206"
+	(text "CSA-CBMIO-V1.2A-20261220"
 		(exclude_from_sim no)
 		(at 379.095 382.905 0)
 		(effects
@@ -11893,7 +11893,7 @@
 		)
 		(uuid "e23342be-b2c9-437c-9bb5-1c61a89b6eb4")
 	)
-	(text "V1.1A:\n- Adding a 74LVC165 to clock in keyboard\n  input instead of 8 parallel gives\n  5 more free I/O for Par ATNA, joy setup, ...\n- separate connectors for PET and UPET\n  keyboards\n- UPET kbd -> restore key to NMI\n- Replace U14 with U10E + pullup\n- Parallel ATNA handling\nV1.1B:\n- Add I2C connections to keyboard\n- Note to not populate RN2 and RN3\n- use 74HCS245 instead of LVC245\nV1.2A:\n- Replace 74HCS245 with 74LVC4245"
+	(text "V1.1A:\n- Adding a 74LVC165 to clock in keyboard\n  input instead of 8 parallel gives\n  5 more free I/O for Par ATNA, joy setup, ...\n- separate connectors for PET and UPET\n  keyboards\n- UPET kbd -> restore key to NMI\n- Replace U14 with U10E + pullup\n- Parallel ATNA handling\nV1.1B:\n- Add I2C connections to keyboard\n- Note to not populate RN2 and RN3\n- use 74HCS245 instead of LVC245\nV1.2A:\n- Replace 74HCS245 with 74LVC4245\n- Enable IEEE488 REN"
 		(exclude_from_sim no)
 		(at 340.36 326.39 0)
 		(effects
@@ -12721,12 +12721,6 @@
 		(uuid "e7b6edd1-03a3-4702-9287-b3a7d4380dee")
 	)
 	(junction
-		(at 412.115 132.08)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "ea84b155-32f7-4e7d-85a3-533b681f4f3e")
-	)
-	(junction
 		(at 159.385 40.64)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -13261,6 +13255,16 @@
 			(type default)
 		)
 		(uuid "0f93c8df-85be-4b16-8728-0c49943f49c3")
+	)
+	(wire
+		(pts
+			(xy 419.1 129.54) (xy 419.1 168.91)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "102748e1-a84c-4f6a-bbb3-5579165c8a47")
 	)
 	(wire
 		(pts
@@ -14894,16 +14898,6 @@
 	)
 	(wire
 		(pts
-			(xy 412.115 132.08) (xy 412.115 129.54)
-		)
-		(stroke
-			(width 0.1524)
-			(type solid)
-		)
-		(uuid "4a7508bd-b167-4f00-8d41-53f451097666")
-	)
-	(wire
-		(pts
 			(xy 372.745 266.7) (xy 372.745 176.53)
 		)
 		(stroke
@@ -15401,16 +15395,6 @@
 			(type default)
 		)
 		(uuid "5b229b84-1dfe-4e37-850d-3531a4b25832")
-	)
-	(wire
-		(pts
-			(xy 404.495 129.54) (xy 412.115 129.54)
-		)
-		(stroke
-			(width 0.1524)
-			(type solid)
-		)
-		(uuid "5b747b3e-e568-4ec2-9e27-497c1bba4ee9")
 	)
 	(wire
 		(pts
@@ -17481,6 +17465,16 @@
 			(type default)
 		)
 		(uuid "abba6364-f4d5-4337-ad12-7e81edb059d3")
+	)
+	(wire
+		(pts
+			(xy 419.1 168.91) (xy 353.695 168.91)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "abbb5335-6ff8-4a02-8737-754674480a3e")
 	)
 	(wire
 		(pts
@@ -19921,6 +19915,16 @@
 			(type default)
 		)
 		(uuid "ff457017-491a-4924-80ad-bbf5f58c2760")
+	)
+	(wire
+		(pts
+			(xy 404.495 129.54) (xy 419.1 129.54)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "ffadcda9-1669-4316-9488-929f1970f8ab")
 	)
 	(wire
 		(pts

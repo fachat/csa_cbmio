@@ -126,6 +126,10 @@ See the details in my [VIA Shift Register Bug analysis](https://extrapages.de/ar
 
 ## Known Issues
 
+### Board 1.2A
+
+* WARNING: do NOT populate RN2 and RN3! I had a number of failures of the 75160 IEEE bus driver, that may be related to them. Still under investigation!
+
 ### Board 1.1A
 
 * WARNING: do NOT populate RN2 and RN3! I had a number of failures of the 75160 IEEE bus driver, that may be related to them. Still under investigation!
