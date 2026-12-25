@@ -99,6 +99,10 @@ actual frequency lower than the datasheet formula, especially at the fastest
 settings; exact PCA9665 clock rates and Turbo-mode throughput are not
 guaranteed. After setting ENSIO, allow approximately 550 µs for startup.
 
+`pca9665_master` has open-drain SCL and SDA pins. For use behind other logic
+inside an FPGA, such as an I2C switch, `pca9665_core` in the same file has
+separate line inputs and "pull low" outputs.
+
 The implementation was written using the
 [NXP PCA9665/PCA9665A data sheet, Rev. 4, 29 September 2011](https://www.nxp.com/docs/en/data-sheet/PCA9665.pdf),
 sections 7 and 8, as the register and protocol reference.

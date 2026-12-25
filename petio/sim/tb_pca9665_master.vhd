@@ -23,11 +23,24 @@ architecture tb of tb_pca9665_master is
   signal short_scl, illegal_sda : std_logic := 'Z';
   signal short_arm, illegal_arm : std_logic := '0';
   signal timing_arm : std_logic := '0';
+  signal sda_rise : time := 0 ns;  -- rise time of SDA when it is released
 begin
   clk <= not clk after 27 ns;
   phi2 <= not phi2 after 500 ns;
   scl <= 'H';
-  sda <= 'H';
+
+  -- SDA pull-up: after a release, the line stays low (weak) for sda_rise
+  sda_pullup: process
+  begin
+    sda <= 'H';
+    wait until sda = '0' and sda_rise > 0 ns;
+    while sda /= 'L' loop
+      sda <= 'L';
+      wait until sda = 'L';
+      wait until sda = '0' for sda_rise;
+    end loop;
+  end process;
+
   sda <= slave_sda;
   sda <= other_sda;
   sda <= recovery_sda;
@@ -121,7 +134,6 @@ begin
       wait until falling_edge(scl);
     end loop;
     recovery_sda <= 'Z';
-    wait;
   end process;
 
   competing_master: process
@@ -373,18 +385,25 @@ begin
     indirect_write(5, x"A5");
     write_reg(2, x"5A");
     wait for 2 us;
-    indirect_write(4, x"80");
-    recovery_arm <= '1';
-    write_reg(3, x"60");
-    interrupt(x"08");
-    write_reg(1, x"A0");
-    write_reg(3, x"40");
-    interrupt(x"20");
-    write_reg(3, x"50");
-    wait for 30 us;
-    indirect_write(5, x"A5");
-    write_reg(2, x"5A");
-    wait for 2 us;
+    -- successful recovery, with an ideal SDA edge and with the longest rise
+    -- time allowed in Standard-mode
+    for i in 0 to 1 loop
+      sda_rise <= i * 1 us;
+      indirect_write(4, x"80");
+      recovery_arm <= '1';
+      write_reg(3, x"60");
+      interrupt(x"08");
+      recovery_arm <= '0';
+      write_reg(1, x"A0");
+      write_reg(3, x"40");
+      interrupt(x"20");
+      write_reg(3, x"50");
+      wait for 30 us;
+      indirect_write(5, x"A5");
+      write_reg(2, x"5A");
+      wait for 2 us;
+    end loop;
+    sda_rise <= 0 ns;
     indirect_write(4, x"00");
     write_reg(3, x"60");
     interrupt(x"08");

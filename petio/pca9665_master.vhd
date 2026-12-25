@@ -5,7 +5,10 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
-entity pca9665_master is
+-- pca9665_core has the I2C lines split into inputs and "pull low" outputs, for
+-- use behind other logic in an FPGA. pca9665_master (at the end of this file)
+-- is the same with open-drain pins.
+entity pca9665_core is
   port (
     clk      : in std_logic;
     phi2     : in std_logic;
@@ -16,12 +19,15 @@ entity pca9665_master is
     data_in  : in std_logic_vector(7 downto 0);
     data_out : out std_logic_vector(7 downto 0);
     irq      : out std_logic;
-    scl      : inout std_logic;
-    sda      : inout std_logic
+    scl_i    : in std_logic;   -- state of the I2C lines
+    sda_i    : in std_logic;
+    scl_pull : out std_logic;  -- '1' = pull the line low
+    sda_pull : out std_logic;
+    swrst    : out std_logic   -- one clk cycle: software reset (A5/5A) executed
   );
 end entity;
 
-architecture rtl of pca9665_master is
+architecture rtl of pca9665_core is
   type buffer_t is array (0 to 67) of std_logic_vector(7 downto 0);
   type state_t is (idle, start_low, start_wait, start_high, start_hold,
                    held, buffer_fetch, buffer_load, bit_low, bit_wait, bit_high,
@@ -61,6 +67,8 @@ architecture rtl of pca9665_master is
   signal free_timer : integer range 0 to 127;
   signal recovery_count : integer range 0 to 9;
   signal recovering : std_logic;
+  -- 4.9 us at 18.432 MHz; the I2C specification allows a rise time of 1 us
+  constant release_ticks : integer := 90;
   signal bit_index : integer range 0 to 7 := 0;
   signal shift : std_logic_vector(7 downto 0);
   signal address_byte, receiving, read_direction, ack_sent : std_logic;
@@ -130,8 +138,9 @@ begin
   bit_high_ticks <= high_ticks - 3 when high_ticks > 3 else 1;
   timeout_limit <= timeout_ticks(timeout_reg(6 downto 0));
 
-  scl <= '0' when scl_low = '1' else 'Z';
-  sda <= '0' when sda_low = '1' else 'Z';
+  scl_pull <= scl_low;
+  sda_pull <= sda_low;
+  swrst <= soft_reset;
   irq <= control(6) and control(3);
 
   -- The CPU bus is sampled at its own falling edge. The captured bundle
@@ -258,8 +267,8 @@ begin
 
         -- Synchronize the open-drain bus and observe START/STOP conditions
         -- from other masters; enforce the selected bus-free interval.
-        scl_meta <= scl; scl_in <= scl_meta;
-        sda_meta <= sda; sda_in <= sda_meta;
+        scl_meta <= scl_i; scl_in <= scl_meta;
+        sda_meta <= sda_i; sda_in <= sda_meta;
         scl_prev <= scl_in; sda_prev <= sda_in;
         if free_timer > 0 then free_timer <= free_timer - 1; end if;
         if is_high(scl_in) and is_high(scl_prev) then
@@ -501,7 +510,8 @@ begin
               else timer <= timer - 1; end if;
             -- STOP and the nine-clock SDA obstruction recovery sequence.
             -- STOP clears STO and returns to F8. Recovery emits nine clocks
-            -- before STOP and reports 70 if SDA remains stuck.
+            -- before STOP and reports 70 if SDA remains stuck. SDA gets up to
+            -- release_ticks to rise after the STOP of a recovery.
             when stop_low =>
               if timer = 0 then scl_low <= '0'; state <= stop_wait;
               else timer <= timer - 1; end if;
@@ -511,10 +521,13 @@ begin
               end if;
             when stop_high =>
               if not is_high(scl_in) then state <= stop_wait;
-              elsif timer = 0 then sda_low <= '0'; timer <= 4; state <= stop_release;
+              elsif timer = 0 then
+                sda_low <= '0'; state <= stop_release;
+                if recovering = '1' then timer <= release_ticks; else timer <= 4; end if;
               else timer <= timer - 1; end if;
             when stop_release =>
-              if timer > 0 then timer <= timer - 1;
+              if timer > 0 and (recovering = '0' or not is_high(sda_in)) then
+                timer <= timer - 1;
               elsif is_high(sda_in) then
                 master_active <= '0'; control(4) <= '0'; status <= x"F8"; state <= idle;
                 bus_busy <= '0'; recovering <= '0';
@@ -578,4 +591,40 @@ begin
       end if;
     end if;
   end process;
+end architecture;
+
+-- PCA9665 master with open-drain SCL and SDA pins.
+library ieee;
+use ieee.std_logic_1164.all;
+
+entity pca9665_master is
+  port (
+    clk      : in std_logic;
+    phi2     : in std_logic;
+    nres     : in std_logic;
+    sel      : in std_logic;
+    rwb      : in std_logic;
+    addr     : in std_logic_vector(1 downto 0);
+    data_in  : in std_logic_vector(7 downto 0);
+    data_out : out std_logic_vector(7 downto 0);
+    irq      : out std_logic;
+    scl      : inout std_logic;
+    sda      : inout std_logic
+  );
+end entity;
+
+architecture rtl of pca9665_master is
+  signal scl_pull, sda_pull : std_logic;
+begin
+  core: entity work.pca9665_core
+    port map (
+      clk => clk, phi2 => phi2, nres => nres,
+      sel => sel, rwb => rwb, addr => addr,
+      data_in => data_in, data_out => data_out, irq => irq,
+      scl_i => scl, sda_i => sda,
+      scl_pull => scl_pull, sda_pull => sda_pull, swrst => open
+    );
+
+  scl <= '0' when scl_pull = '1' else 'Z';
+  sda <= '0' when sda_pull = '1' else 'Z';
 end architecture;
