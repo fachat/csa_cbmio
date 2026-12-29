@@ -6677,6 +6677,172 @@
 			)
 			(embedded_fonts no)
 		)
+		(symbol "Jumper:Jumper_2_Open"
+			(pin_numbers
+				(hide yes)
+			)
+			(pin_names
+				(offset 0)
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "JP"
+				(at 0 2.794 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "Jumper_2_Open"
+				(at 0 -2.286 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "Jumper, 2-pole, open"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "Jumper SPST"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_fp_filters" "Jumper* TestPoint*2Pads* TestPoint*Bridge*"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "Jumper_2_Open_0_0"
+				(circle
+					(center -2.032 0)
+					(radius 0.508)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(circle
+					(center 2.032 0)
+					(radius 0.508)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+			)
+			(symbol "Jumper_2_Open_0_1"
+				(arc
+					(start -1.524 1.27)
+					(mid 0 1.778)
+					(end 1.524 1.27)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+			)
+			(symbol "Jumper_2_Open_1_1"
+				(pin passive line
+					(at -5.08 0 0)
+					(length 2.54)
+					(name "A"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 5.08 0 180)
+					(length 2.54)
+					(name "B"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
 		(symbol "Oscillator:SG-8002CE"
 			(pin_names
 				(offset 0.254)
@@ -11839,17 +12005,6 @@
 		)
 		(uuid "44a250a3-61f9-498d-a5e9-bf307a9e293b")
 	)
-	(text "Note:\n- FPGA has do to internal pull-ups\n"
-		(exclude_from_sim no)
-		(at 341.63 288.29 0)
-		(effects
-			(font
-				(size 2.54 2.54)
-			)
-			(justify left)
-		)
-		(uuid "8065fe13-7c95-4e3b-a466-25d4f80e1ced")
-	)
 	(text "CSA-CBMIO-V1.2A-20261220"
 		(exclude_from_sim no)
 		(at 379.095 382.905 0)
@@ -11893,9 +12048,9 @@
 		)
 		(uuid "e23342be-b2c9-437c-9bb5-1c61a89b6eb4")
 	)
-	(text "V1.1A:\n- Adding a 74LVC165 to clock in keyboard\n  input instead of 8 parallel gives\n  5 more free I/O for Par ATNA, joy setup, ...\n- separate connectors for PET and UPET\n  keyboards\n- UPET kbd -> restore key to NMI\n- Replace U14 with U10E + pullup\n- Parallel ATNA handling\nV1.1B:\n- Add I2C connections to keyboard\n- Note to not populate RN2 and RN3\n- use 74HCS245 instead of LVC245\nV1.2A:\n- Replace 74HCS245 with 74LVC4245\n- Enable IEEE488 REN"
+	(text "V1.1A:\n- Adding a 74LVC165 to clock in keyboard\n  input instead of 8 parallel gives\n  5 more free I/O for Par ATNA, joy setup, ...\n- separate connectors for PET and UPET\n  keyboards\n- UPET kbd -> restore key to NMI\n- Replace U14 with U10E + pullup\n- Parallel ATNA handling\nV1.1B:\n- Add I2C connections to keyboard\n- Note to not populate RN2 and RN3\n- use 74HCS245 instead of LVC245\nV1.2A:\n- Replace 74HCS245 with 74LVC4245\n- Enable IEEE488 REN, but with a jumper as\n  PETs actually ground it.\n- fix pullups on /PE and TE"
 		(exclude_from_sim no)
-		(at 340.36 326.39 0)
+		(at 341.884 321.818 0)
 		(effects
 			(font
 				(size 2.54 2.54)
@@ -12113,6 +12268,12 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "4940ded6-b5b0-474e-83ca-710a992f37ca")
+	)
+	(junction
+		(at 334.645 153.67)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "4ae12921-aa38-4e66-9fac-033ad7d350e5")
 	)
 	(junction
 		(at 153.035 299.72)
@@ -12719,6 +12880,12 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "e7b6edd1-03a3-4702-9287-b3a7d4380dee")
+	)
+	(junction
+		(at 328.295 140.97)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "e8b818b0-0b69-480c-9928-1aa66a2ea369")
 	)
 	(junction
 		(at 159.385 40.64)
@@ -13758,16 +13925,6 @@
 	)
 	(wire
 		(pts
-			(xy 332.105 129.54) (xy 332.105 132.715)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "201302e0-6b79-4c91-9845-721880649d17")
-	)
-	(wire
-		(pts
 			(xy 274.32 344.17) (xy 274.32 358.14)
 		)
 		(stroke
@@ -13865,6 +14022,16 @@
 			(type default)
 		)
 		(uuid "24eef29c-b629-485c-ba09-e583bdc818ef")
+	)
+	(wire
+		(pts
+			(xy 334.645 137.795) (xy 334.645 144.145)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "252be487-087f-4e17-8bdc-262ca49c5b54")
 	)
 	(wire
 		(pts
@@ -13988,6 +14155,16 @@
 	)
 	(wire
 		(pts
+			(xy 328.295 140.97) (xy 328.295 191.77)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "294063dd-3b20-4334-ad3d-bf1ab38c30c4")
+	)
+	(wire
+		(pts
 			(xy 408.305 121.92) (xy 415.925 121.92)
 		)
 		(stroke
@@ -14025,6 +14202,16 @@
 			(type default)
 		)
 		(uuid "2a565b87-ab9b-4208-b71b-97230bad0aa8")
+	)
+	(wire
+		(pts
+			(xy 331.47 137.795) (xy 334.645 137.795)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "2a7f716a-a5dc-4e10-bcb4-b6a4aff30158")
 	)
 	(wire
 		(pts
@@ -14538,6 +14725,16 @@
 	)
 	(wire
 		(pts
+			(xy 330.835 140.97) (xy 328.295 140.97)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "3fbf1bad-1565-48b5-9bbb-4a4bf730c330")
+	)
+	(wire
+		(pts
 			(xy 118.745 96.52) (xy 160.655 96.52)
 		)
 		(stroke
@@ -14878,6 +15075,16 @@
 	)
 	(wire
 		(pts
+			(xy 330.835 144.145) (xy 330.835 140.97)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "49662f6a-4014-4817-ae79-aec8c93913cd")
+	)
+	(wire
+		(pts
 			(xy 231.775 322.58) (xy 231.775 334.01)
 		)
 		(stroke
@@ -15188,7 +15395,7 @@
 	)
 	(wire
 		(pts
-			(xy 332.105 140.335) (xy 332.105 139.7)
+			(xy 334.645 151.765) (xy 334.645 153.67)
 		)
 		(stroke
 			(width 0)
@@ -15338,6 +15545,16 @@
 	)
 	(wire
 		(pts
+			(xy 330.835 153.67) (xy 334.645 153.67)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "59394350-e422-4ddf-b048-1588542ffdcb")
+	)
+	(wire
+		(pts
 			(xy 304.165 81.915) (xy 318.135 81.915)
 		)
 		(stroke
@@ -15395,6 +15612,16 @@
 			(type default)
 		)
 		(uuid "5b229b84-1dfe-4e37-850d-3531a4b25832")
+	)
+	(wire
+		(pts
+			(xy 331.47 129.54) (xy 332.105 129.54)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "5b32aa0a-c92a-4135-a3a8-5dde6fc9ae39")
 	)
 	(wire
 		(pts
@@ -16428,6 +16655,16 @@
 	)
 	(wire
 		(pts
+			(xy 399.415 168.91) (xy 419.1 168.91)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "80ada6e2-7eb4-46b0-acc1-c2c41e6b0a1e")
+	)
+	(wire
+		(pts
 			(xy 144.145 151.13) (xy 48.895 151.13)
 		)
 		(stroke
@@ -16838,7 +17075,7 @@
 	)
 	(wire
 		(pts
-			(xy 328.295 127) (xy 328.295 191.77)
+			(xy 328.295 127) (xy 328.295 140.97)
 		)
 		(stroke
 			(width 0)
@@ -16865,6 +17102,16 @@
 			(type default)
 		)
 		(uuid "90080cf2-3ed2-4f9b-9f38-b50929cdae33")
+	)
+	(wire
+		(pts
+			(xy 353.695 168.91) (xy 389.255 168.91)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "90155391-8c74-401c-9c91-e5192ac184fa")
 	)
 	(wire
 		(pts
@@ -17238,6 +17485,16 @@
 	)
 	(wire
 		(pts
+			(xy 331.47 129.54) (xy 331.47 137.795)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "a00bee3a-8a6f-4c40-9ac4-295233cfd978")
+	)
+	(wire
+		(pts
 			(xy 144.145 158.75) (xy 50.165 158.75)
 		)
 		(stroke
@@ -17465,16 +17722,6 @@
 			(type default)
 		)
 		(uuid "abba6364-f4d5-4337-ad12-7e81edb059d3")
-	)
-	(wire
-		(pts
-			(xy 419.1 168.91) (xy 353.695 168.91)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "abbb5335-6ff8-4a02-8737-754674480a3e")
 	)
 	(wire
 		(pts
@@ -18165,6 +18412,16 @@
 			(type default)
 		)
 		(uuid "c3551ac1-6afb-441c-b6f5-12aa2bb06a73")
+	)
+	(wire
+		(pts
+			(xy 334.645 153.67) (xy 334.645 156.21)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "c37ef90b-2d17-45d5-b07b-58577c61b9bc")
 	)
 	(wire
 		(pts
@@ -18965,6 +19222,16 @@
 			(type default)
 		)
 		(uuid "dc2d6b73-14c7-495b-b7dd-74cdfa555375")
+	)
+	(wire
+		(pts
+			(xy 330.835 151.765) (xy 330.835 153.67)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "dc6c6a3b-ff83-45e6-80c3-43f4d3f4ef94")
 	)
 	(wire
 		(pts
@@ -24089,6 +24356,84 @@
 		)
 	)
 	(symbol
+		(lib_id "cbm_ultipet_v1-eagle-import:GND")
+		(at 334.645 158.75 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "54962a70-79c0-4980-bbe0-be25862b8cea")
+		(property "Reference" "#GND052"
+			(at 334.645 158.75 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 332.105 161.29 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.778 1.5113)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Footprint" ""
+			(at 334.645 158.75 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 334.645 158.75 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 334.645 158.75 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "ac40df47-5b9b-4c86-800d-3d960126a339")
+		)
+		(instances
+			(project "csa_petio_v1"
+				(path "/e52c695d-6540-4a56-9880-06c7d9f215a5/70ccb61c-5015-4d74-a36e-b1514308c68b"
+					(reference "#GND052")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
 		(lib_id "petkn:New_PET_keyboard_connector")
 		(at 93.345 293.37 180)
 		(unit 1)
@@ -24338,7 +24683,7 @@
 	)
 	(symbol
 		(lib_id "Device:R")
-		(at 332.105 136.525 0)
+		(at 334.645 147.955 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -24349,7 +24694,7 @@
 		(fields_autoplaced yes)
 		(uuid "68146806-7437-47d8-a2ab-9db395887641")
 		(property "Reference" "R3"
-			(at 334.645 135.2549 0)
+			(at 337.185 146.6849 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -24359,8 +24704,8 @@
 				(justify left)
 			)
 		)
-		(property "Value" "4k7"
-			(at 334.645 137.7949 0)
+		(property "Value" "680"
+			(at 337.185 149.2249 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -24371,7 +24716,7 @@
 			)
 		)
 		(property "Footprint" "Resistor_SMD:R_0603_1608Metric_Pad0.98x0.95mm_HandSolder"
-			(at 330.327 136.525 90)
+			(at 332.867 147.955 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -24382,7 +24727,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 332.105 136.525 0)
+			(at 334.645 147.955 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -24393,7 +24738,7 @@
 			)
 		)
 		(property "Description" "Resistor"
-			(at 332.105 136.525 0)
+			(at 334.645 147.955 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -24403,8 +24748,8 @@
 				)
 			)
 		)
-		(property "LCSC" "C23162"
-			(at 334.645 135.2549 0)
+		(property "LCSC" ""
+			(at 337.185 146.6849 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -24697,6 +25042,86 @@
 		)
 	)
 	(symbol
+		(lib_id "Jumper:Jumper_2_Open")
+		(at 394.335 168.91 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "7191285b-cf08-4581-b9ba-81fd7b545372")
+		(property "Reference" "JP2"
+			(at 394.335 162.56 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "Jumper_2_Open"
+			(at 394.335 165.1 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
+			(at 394.335 168.91 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 394.335 168.91 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Jumper, 2-pole, open"
+			(at 394.335 168.91 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "8de4969c-368a-4e00-aeee-5e32d6430a36")
+		)
+		(pin "2"
+			(uuid "15c78c94-9545-4cef-bc51-1899aac68da3")
+		)
+		(instances
+			(project "csa_petio_v1"
+				(path "/e52c695d-6540-4a56-9880-06c7d9f215a5/70ccb61c-5015-4d74-a36e-b1514308c68b"
+					(reference "JP2")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
 		(lib_id "csa_ultracpu-eagle-import:R-EU_0207/2V")
 		(at 66.675 205.105 270)
 		(unit 1)
@@ -24895,84 +25320,6 @@
 			(project "csa_petio_v1"
 				(path "/e52c695d-6540-4a56-9880-06c7d9f215a5/70ccb61c-5015-4d74-a36e-b1514308c68b"
 					(reference "RN1")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "csa_petio_v1-eagle-import:VCC")
-		(at 332.105 142.24 180)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "766b148a-29e4-4b82-b31f-b8b209a76e24")
-		(property "Reference" "#V05"
-			(at 332.105 142.24 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "VCC"
-			(at 334.01 145.415 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.778 1.5113)
-				)
-				(justify left bottom)
-			)
-		)
-		(property "Footprint" ""
-			(at 332.105 142.24 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 332.105 142.24 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 332.105 142.24 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "a797a986-8a8d-4c34-837e-d9512b05e909")
-		)
-		(instances
-			(project "csa_petio_v1"
-				(path "/e52c695d-6540-4a56-9880-06c7d9f215a5/70ccb61c-5015-4d74-a36e-b1514308c68b"
-					(reference "#V05")
 					(unit 1)
 				)
 			)
@@ -27772,6 +28119,98 @@
 			(project "csa_petio_v1"
 				(path "/e52c695d-6540-4a56-9880-06c7d9f215a5/70ccb61c-5015-4d74-a36e-b1514308c68b"
 					(reference "#V025")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 330.835 147.955 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "c4fe011e-4dd7-47e8-b334-9f74d7b0ec33")
+		(property "Reference" "R11"
+			(at 323.596 146.812 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "680"
+			(at 323.596 149.098 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric_Pad0.98x0.95mm_HandSolder"
+			(at 329.057 147.955 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 330.835 147.955 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 330.835 147.955 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" ""
+			(at 333.375 146.6849 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "2"
+			(uuid "9a6853a7-6c9c-4c49-8e01-15c52770f5b7")
+		)
+		(pin "1"
+			(uuid "e0a592df-c66d-4da8-84ba-1d0dd90c6ef7")
+		)
+		(instances
+			(project "csa_petio_v1"
+				(path "/e52c695d-6540-4a56-9880-06c7d9f215a5/70ccb61c-5015-4d74-a36e-b1514308c68b"
+					(reference "R11")
 					(unit 1)
 				)
 			)
