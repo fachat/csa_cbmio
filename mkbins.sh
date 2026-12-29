@@ -11,6 +11,8 @@ mkbin() {
 	fi;
 }
 
+# 1.2 boards
+mkbin petio/work12 petio12.bin
 # 1.1 boards
 mkbin petio/work11 petio11.bin
 # 1.0 boards

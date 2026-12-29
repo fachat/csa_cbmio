@@ -168,8 +168,17 @@ The pull-ups inside the FPGA do not reach the 75161 then. RN2 is optional.
 
 Note that the gateware change has been verified in simulation, but not yet on the real hardware.
 
+### Board 1.2A
+
+* The gateware for the 1.1 boards must NOT be used on the 1.2 boards, nor the other way around: LTX and LCTS of the RS232 are swapped
+(LTX is on FPGA pin 39 and LCTS on pin 40 now), so an FPGA output would work against an output of the RS232 driver U15.
+Use the ISE project `petio/petio12.xise` (with `Shell.vhd` and `pinout12.ucf`), which gives `petio12.bin` when running `mkbins.sh`
+* The 75160 can be overloaded and damaged by bus conflicts. See [IEEE488 driver failures](#ieee488-driver-failures) for the board changes and the gateware needed
+* On the DB9 connector, RI and DCD are still swapped
+
 ### Board 1.1A
 
+* Use the ISE project `petio/petio11.xise` (with `Shell.vhd` and `pinout11a.ucf`), which gives `petio11.bin` when running `mkbins.sh`
 * The 75160 can be overloaded and damaged by bus conflicts. See [IEEE488 driver failures](#ieee488-driver-failures) for the board changes and the gateware needed
 * The BOM has 74LVC245 for the bus drivers U2, U3, and the IEC driver U11. Those are not really bus receivers as they lack the hysteresis on the input.
 Do NOT replace U2 and U11 with 74HCS245 as recommended here earlier: they run at 3.3V, and the 74HCS245 inputs are then not 5V tolerant. Board 1.2A uses the 74LVC8T245 level translator instead
