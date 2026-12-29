@@ -131,6 +131,12 @@ architecture Behavioral of Shell is
 
 	-- IEEE488 signals output from PET (depends on direction)
 	signal ieee_is_out: std_logic;	-- 1 when sending from host (us) to device (on bus)
+	signal ieee_drive: std_logic;	-- 1 when the FPGA may drive the 7516x terminal side
+	signal ieee_busy: std_logic;	-- 1 when ATN is given but a device still holds the bus
+	-- /IFC pulse after reset: 1024 phi2 cycles (about 1ms at 1MHz; IEEE488 needs at least 100us)
+	constant IFC_CYCLES: integer := 1024;
+	signal ifc_cnt: integer range 0 to IFC_CYCLES - 1;
+	signal ifc_out: std_logic;
 	signal ndac_out: std_logic;
 	signal nrfd_out: std_logic;
 	signal dav_out: std_logic;
@@ -323,11 +329,14 @@ architecture Behavioral of Shell is
     Port ( 
            phi2 : in  STD_LOGIC;
            nres : in  STD_LOGIC;
-			  dio_in : in  STD_LOGIC_VECTOR (7 downto 0);
-           atn_in : in  STD_LOGIC;
+           cmd : in  STD_LOGIC_VECTOR (7 downto 0);
+           atn_out : in  STD_LOGIC;
+           dav_out : in  STD_LOGIC;
+           dio_in : in  STD_LOGIC_VECTOR (7 downto 0);
            dav_in : in  STD_LOGIC;
-           nrfd_in : in  STD_LOGIC;
-			  is_out : out STD_LOGIC
+           is_out : out STD_LOGIC;
+           drive : out STD_LOGIC;
+           busy : out STD_LOGIC
 	 );
 	end component;
 
@@ -410,23 +419,41 @@ begin
 	te <= ieee_is_out;
 	
 	atn <= atn_out;
-	ren <= '1';
-	ifc <= '1';
+	-- REN is active low, and always asserted on a PET (also never drives against
+	-- devices that ground it)
+	ren <= '0';
+	ifc <= ifc_out;
 	psrq <= 'Z';
+
+	-- the level translators are off during reset, so /IFC is pulsed after reset,
+	-- to make a device that is stuck in a transfer release the bus
+	ifc_p: process(phi2_int, nres)
+	begin
+		if (nres = '0') then
+			ifc_cnt <= 0;
+			ifc_out <= '0';
+		elsif (falling_edge(phi2_int)) then
+			if (ifc_cnt = IFC_CYCLES - 1) then
+				ifc_out <= '1';
+			else
+				ifc_cnt <= ifc_cnt + 1;
+			end if;
+		end if;
+	end process;
 
 	ndac <= '0' when ndac_out='0' and ieee_is_out = '0' else 'Z';
 	nrfd <= '0' when nrfd_out='0' and ieee_is_out = '0' else 'Z';
-	dav <= '0' when dav_out='0' and ieee_is_out = '1' else 'Z';
-	eoi <= '0' when eoi_out='0' and ieee_is_out = '1' else 'Z';
+	dav <= '0' when dav_out='0' and ieee_drive = '1' else 'Z';
+	eoi <= '0' when eoi_out='0' and ieee_drive = '1' else 'Z';
 	
-	dio(7) <= '0' when dio_out(7) = '0' and ieee_is_out = '1' else 'Z';
-	dio(6) <= '0' when dio_out(6) = '0' and ieee_is_out = '1' else 'Z';
-	dio(5) <= '0' when dio_out(5) = '0' and ieee_is_out = '1' else 'Z';
-	dio(4) <= '0' when dio_out(4) = '0' and ieee_is_out = '1' else 'Z';
-	dio(3) <= '0' when dio_out(3) = '0' and ieee_is_out = '1' else 'Z';
-	dio(2) <= '0' when dio_out(2) = '0' and ieee_is_out = '1' else 'Z';
-	dio(1) <= '0' when dio_out(1) = '0' and ieee_is_out = '1' else 'Z';
-	dio(0) <= '0' when dio_out(0) = '0' and ieee_is_out = '1' else 'Z';
+	dio(7) <= '0' when dio_out(7) = '0' and ieee_drive = '1' else 'Z';
+	dio(6) <= '0' when dio_out(6) = '0' and ieee_drive = '1' else 'Z';
+	dio(5) <= '0' when dio_out(5) = '0' and ieee_drive = '1' else 'Z';
+	dio(4) <= '0' when dio_out(4) = '0' and ieee_drive = '1' else 'Z';
+	dio(3) <= '0' when dio_out(3) = '0' and ieee_drive = '1' else 'Z';
+	dio(2) <= '0' when dio_out(2) = '0' and ieee_drive = '1' else 'Z';
+	dio(1) <= '0' when dio_out(1) = '0' and ieee_drive = '1' else 'Z';
+	dio(0) <= '0' when dio_out(0) = '0' and ieee_drive = '1' else 'Z';
 	
 	--dio(7 downto 0) <= dio_out when ieee_is_out = '1' else (others => 'Z');
 	
@@ -580,7 +607,7 @@ begin
 	via1_pa_in(6) <= up(5) when test_enable = '0' or via1_pa_dir(5) = '0' else via1_pa_out(5);
 	via1_pa_in(7) <= up(4) when test_enable = '0' or via1_cb2_dir = '0' else via1_cb2_out;
 	
-	via1_pb_in(0) <= ndac and ndac_out;
+	via1_pb_in(0) <= ndac and ndac_out and not(ieee_busy);
 	via1_pb_in(1) <= 'Z'; -- nrfd out
 	via1_pb_in(2) <= 'Z'; -- atn out
 	via1_pb_in(3) <= cwr when test_enable = '0' or via1_pa_dir(4) = '0' else via1_pa_out(4);
@@ -601,7 +628,7 @@ begin
 	
 	-- c2mtr <= via_pb_out(4);
 	via1_pb_in(5) <= up(13);	-- vdrive
-	via1_pb_in(6) <= nrfd and nrfd_out;
+	via1_pb_in(6) <= nrfd and nrfd_out and not(ieee_busy);
 	via1_pb_in(7) <= dav;
 	
 	-- graphic
@@ -718,11 +745,14 @@ begin
 	port map(
 		phi2_int,
 		nres,
-		not(dio),
-		atn,
+		not(dio_out),
+		atn_out,
+		dav_out,
+		dio,
 		dav,
-		nrfd,
-		ieee_is_out
+		ieee_is_out,
+		ieee_drive,
+		ieee_busy
 	);
 
 	key_deser_c: key_deser

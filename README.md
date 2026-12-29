@@ -61,6 +61,20 @@ one extra `phi2` cycle before received data is reported as available so that
 the summary can cross clock domains. Block-RAM versus distributed-RAM mapping
 depends on the synthesis tool and its settings; no vendor primitives are used.
 
+### IEEE488
+
+The PET does not know about the 75160/75161 bus drivers, so `ieeedir.vhd` derives the direction (TE) from the
+TALK, LISTEN, UNTALK and UNLISTEN commands the PET sends:
+
+* The board only sends while ATN is active, or after a LISTEN. When idle, during reset, and after a TALK it receives.
+* When the PET sets ATN while a device is still sending, TE is only switched after the device has released
+DAV and the data lines. Until then the PET sees NRFD and NDAC low, i.e. a device that is not ready yet.
+* After a reset, IFC is held low for 1024 `phi2` cycles, i.e. about 1ms at 1MHz (`IFC_CYCLES` in `Shell.vhd`).
+This also resets the IEEE488 interface of the attached devices.
+* REN is always low (active), as on the PET.
+
+The FPGA pulls the IEEE488 signals low only, and uses its internal pull-ups for the high level.
+
 ### I²C controller
 
 The PETIO 1.1A gateware maps a PCA9665-style **master** controller at
@@ -130,10 +144,35 @@ See the details in my [VIA Shift Register Bug analysis](https://extrapages.de/ar
 
 ## Known Issues
 
+### IEEE488 driver failures
+
+This applies to all boards from 1.0B up to and including 1.2A.
+
+I had a number of failures of the 75160 IEEE488 bus driver (U4). The most likely cause are bus conflicts:
+
+* R3 pulls the PE input of the 75160 (U4 pin 11) high. PE is active high, even though the schematic symbol names it `/PE`.
+With PE high the 75160 actively drives a "1" on the data lines, against the open collector drivers of the disk drives.
+* The gateware up to December 2026 set the drivers to "send" when idle and during reset. So a drive that was still sending
+worked against the 75160 and 75161.
+
+RN2 and RN3 were suspected earlier, but only add about 0.5mA per line and are most likely not the cause.
+
+To fix this:
+
+* Connect PE (U4 pin 11) to GND via 680 Ohm, and remove R3. Only removing R3 is not enough, as an open input reads as high.
+* Add a 680 Ohm pull-down from TE (pin 1 of U4 and U5) to GND. The FPGA has its pull-ups active until it is configured,
+which would otherwise set the drivers to "send".
+* Use a gateware built after 2026-12-28 (see [IEEE488](#ieee488)).
+* Populate RN3. It keeps the 75161 inputs at a defined level during reset, when the level translators are off.
+The pull-ups inside the FPGA do not reach the 75161 then. RN2 is optional.
+
+Note that the gateware change has been verified in simulation, but not yet on the real hardware.
+
 ### Board 1.1A
 
-* WARNING: do NOT populate RN2 and RN3! I had a number of failures of the 75160 IEEE bus driver, that may be related to them. Still under investigation!
-* WARNING: the BOM has 74LVC245 for the bus drivers U2, U3, and the IEC driver U11. Those are not really bus receivers as they lack the hysteresis on the input. They need to be replaced with 74HCS245
+* The 75160 can be overloaded and damaged by bus conflicts. See [IEEE488 driver failures](#ieee488-driver-failures) for the board changes and the gateware needed
+* The BOM has 74LVC245 for the bus drivers U2, U3, and the IEC driver U11. Those are not really bus receivers as they lack the hysteresis on the input.
+Do NOT replace U2 and U11 with 74HCS245 as recommended here earlier: they run at 3.3V, and the 74HCS245 inputs are then not 5V tolerant. Board 1.2A uses the 74LVC8T245 level translator instead
 * When the FPGA boots, it does not do so when an RS232 connector is attached and the connection is active (e.g. serial port opened in minicom on the other end).
 This may be due to interferance of the input lines with the boot select lines, potentially the INIT_B line. Some re-ordering of the connections may be in order.
 * The I2C SDA and SCL lines are not connected to the keyboard connector
@@ -141,8 +180,9 @@ This may be due to interferance of the input lines with the boot select lines, p
 
 ### Board 1.0A/B
 
-* WARNING: do NOT populate RN2 and RN3! I had a number of failures of the 75160 IEEE bus driver, that may be related to them. Still under investigation!
-* WARNING: the BOM has 74LVC245 for the bus drivers U2, U3, and the IEC driver U11. Those are not really bus receivers as they lack the hysteresis on the input. They need to be replaced with 74HCS245
+* The 75160 can be overloaded and damaged by bus conflicts. See [IEEE488 driver failures](#ieee488-driver-failures) for the board changes and the gateware needed
+* The BOM has 74LVC245 for the bus drivers U2, U3, and the IEC driver U11. Those are not really bus receivers as they lack the hysteresis on the input.
+Do NOT replace U2 and U11 with 74HCS245 as recommended here earlier: they run at 3.3V, and the 74HCS245 inputs are then not 5V tolerant. Board 1.2A uses the 74LVC8T245 level translator instead
 * Board 1.0A has the Phi2 input not on an FPGA global clock input, which makes it difficult to route inside the FPGA and is thus not supported
 This is fixed in 1.0B, by swapping it with an I/O that was at a global clock input
 * Both boards have an issue with the VSYNC in pin from the CPU board. The CPU outputs a push signal, but the CBMIO board expects a pull-down signal.
