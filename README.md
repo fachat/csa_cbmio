@@ -173,6 +173,9 @@ Note that the gateware change has been verified in simulation, but not yet on th
 * The 75160 can be overloaded and damaged by bus conflicts. See [IEEE488 driver failures](#ieee488-driver-failures) for the board changes and the gateware needed
 * The BOM has 74LVC245 for the bus drivers U2, U3, and the IEC driver U11. Those are not really bus receivers as they lack the hysteresis on the input.
 Do NOT replace U2 and U11 with 74HCS245 as recommended here earlier: they run at 3.3V, and the 74HCS245 inputs are then not 5V tolerant. Board 1.2A uses the 74LVC8T245 level translator instead
+* The output enable of the serial IEC input buffer U11 (`/OE`, pin 19) is not connected, so the FPGA may read random values from the serial IEC lines,
+even without a device attached. Connect U11 pin 19 to GND (e.g. to pin 10). Among others this could make the extended editor ROMs hang for 10-30 seconds between
+"BYTES FREE" and "READY" after power-up, in combination with a bug in the ROMs that is fixed since 2026-12-29. This is fixed in board 1.2A
 * When the FPGA boots, it does not do so when an RS232 connector is attached and the connection is active (e.g. serial port opened in minicom on the other end).
 This may be due to interferance of the input lines with the boot select lines, potentially the INIT_B line. Some re-ordering of the connections may be in order.
 * The I2C SDA and SCL lines are not connected to the keyboard connector
@@ -183,6 +186,9 @@ This may be due to interferance of the input lines with the boot select lines, p
 * The 75160 can be overloaded and damaged by bus conflicts. See [IEEE488 driver failures](#ieee488-driver-failures) for the board changes and the gateware needed
 * The BOM has 74LVC245 for the bus drivers U2, U3, and the IEC driver U11. Those are not really bus receivers as they lack the hysteresis on the input.
 Do NOT replace U2 and U11 with 74HCS245 as recommended here earlier: they run at 3.3V, and the 74HCS245 inputs are then not 5V tolerant. Board 1.2A uses the 74LVC8T245 level translator instead
+* The output enable of the serial IEC input buffer U11 (`/OE`, pin 19) is not connected, so the FPGA may read random values from the serial IEC lines,
+even without a device attached. Connect U11 pin 19 to GND (e.g. to pin 10). Among others this could make the extended editor ROMs hang for 10-30 seconds between
+"BYTES FREE" and "READY" after power-up, in combination with a bug in the ROMs that is fixed since 2026-12-29. This is fixed in board 1.2A
 * Board 1.0A has the Phi2 input not on an FPGA global clock input, which makes it difficult to route inside the FPGA and is thus not supported
 This is fixed in 1.0B, by swapping it with an I/O that was at a global clock input
 * Both boards have an issue with the VSYNC in pin from the CPU board. The CPU outputs a push signal, but the CBMIO board expects a pull-down signal.
