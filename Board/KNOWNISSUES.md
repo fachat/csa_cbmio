@@ -1,7 +1,9 @@
 
 # Errata
 
-## All revisions from 1.0B up to 1.2A
+## All 1.0 and 1.1 revisions
+
+Fixed in 1.2A
 
 - R3 pulls PE of the 75160 (U4 pin 11) high, but it must be low. Remove R3 and connect PE to GND via 680 Ohm
 - TE (pin 1 of U4 and U5) needs a 680 Ohm pull-down to GND, so the drivers do not send while the FPGA is not configured

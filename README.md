@@ -146,7 +146,7 @@ See the details in my [VIA Shift Register Bug analysis](https://extrapages.de/ar
 
 ### IEEE488 driver failures
 
-This applies to all boards from 1.0B up to and including 1.2A.
+This applies to the 1.0 and 1.1 boards. The board changes below are already included in board 1.2A.
 
 I had a number of failures of the 75160 IEEE488 bus driver (U4). The most likely cause are bus conflicts:
 
@@ -173,8 +173,8 @@ Note that the gateware change has been verified in simulation, but not yet on th
 * The gateware for the 1.1 boards must NOT be used on the 1.2 boards, nor the other way around: LTX and LCTS of the RS232 are swapped
 (LTX is on FPGA pin 39 and LCTS on pin 40 now), so an FPGA output would work against an output of the RS232 driver U15.
 Use the ISE project `petio/petio12.xise` (with `Shell.vhd` and `pinout12.ucf`), which gives `petio12.bin` when running `mkbins.sh`
-* The 75160 can be overloaded and damaged by bus conflicts. See [IEEE488 driver failures](#ieee488-driver-failures) for the board changes and the gateware needed
-* On the DB9 connector, RI and DCD are still swapped
+* The board changes against the [IEEE488 driver failures](#ieee488-driver-failures) are included. RN2 and RN3 are in the BOM and can be populated
+* The IEEE488 REN line is connected via jumper JP2. It is open by default, so REN is not driven. When closed, the gateware pulls REN low
 
 ### Board 1.1A
 
