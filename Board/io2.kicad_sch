@@ -12026,17 +12026,6 @@
 		)
 		(uuid "d26ccb27-80f2-4b8f-8127-54c1aec579ea")
 	)
-	(text "DO NOT POPULATE!"
-		(exclude_from_sim no)
-		(at 309.88 66.675 0)
-		(effects
-			(font
-				(size 2.54 2.54)
-			)
-			(justify right)
-		)
-		(uuid "e23342be-b2c9-437c-9bb5-1c61a89b6eb4")
-	)
 	(text "V1.1A:\n- Adding a 74LVC165 to clock in keyboard\n  input instead of 8 parallel gives\n  5 more free I/O for Par ATNA, joy setup, ...\n- separate connectors for PET and UPET\n  keyboards\n- UPET kbd -> restore key to NMI\n- Replace U14 with U10E + pullup\n- Parallel ATNA handling\nV1.1B:\n- Add I2C connections to keyboard\n- use 74HCS245 instead of LVC245\nV1.2A:\n- Replace 74HCS245 with 74LVC4245\n- Enable IEEE488 REN, but with a jumper as\n  PETs actually ground it.\n- fix pullups on /PE and TE"
 		(exclude_from_sim no)
 		(at 341.884 321.818 0)
@@ -25097,11 +25086,13 @@
 		)
 		(property "LCSC" "C492401"
 			(at 394.335 162.56 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(hide yes)
 			)
 		)
 		(pin "1"
@@ -27831,11 +27822,13 @@
 		)
 		(property "LCSC" "C8692"
 			(at 299.339 70.485 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(hide yes)
 			)
 		)
 		(pin "9"
@@ -27941,11 +27934,13 @@
 		)
 		(property "LCSC" "C8692"
 			(at 340.741 212.725 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(hide yes)
 			)
 		)
 		(pin "9"
