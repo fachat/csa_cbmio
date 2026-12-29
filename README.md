@@ -183,6 +183,10 @@ This may be due to interferance of the input lines with the boot select lines, p
 
 ### Board 1.0A/B
 
+* The gateware for the 1.1 boards (ISE project `petio/petio11.xise`) must NOT be used on the 1.0 boards, as the pinout is different.
+Use the ISE project `petio/petio10.xise` (with `Shell10.vhd` and `pinout10.ucf`) instead, which gives `petio10.bin` when running
+`mkbins.sh` (while `petio11.bin` is for the 1.1 boards). It has no RS232, I2C and joystick switch.
+It needs Phi2 on FPGA pin 23 and IRQ on pin 1. So on a 1.0A board these two must be swapped first. Check for continuity from U2 pin 18 (Phi2) to FPGA pin 23.
 * The 75160 can be overloaded and damaged by bus conflicts. See [IEEE488 driver failures](#ieee488-driver-failures) for the board changes and the gateware needed
 * The BOM has 74LVC245 for the bus drivers U2, U3, and the IEC driver U11. Those are not really bus receivers as they lack the hysteresis on the input.
 Do NOT replace U2 and U11 with 74HCS245 as recommended here earlier: they run at 3.3V, and the 74HCS245 inputs are then not 5V tolerant. Board 1.2A uses the 74LVC8T245 level translator instead

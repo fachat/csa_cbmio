@@ -3,11 +3,16 @@
 
 . /opt/Xilinx/14.7/ISE_DS/settings64.sh
 
-for i in petio ; do
-
-	if test $i/work/*.bit -nt $i.bin ; then 
-		echo "make it"
-		promgen -spi -p bin -w -u 0 $i/work/*.bit -o $i.bin
+# usage: mkbin <work folder> <binary>
+mkbin() {
+	if test $1/*.bit -nt $2 ; then 
+		echo "make $2"
+		promgen -spi -p bin -w -u 0 $1/*.bit -o $2
 	fi;
-done;
+}
+
+# 1.1 boards
+mkbin petio/work11 petio11.bin
+# 1.0 boards
+mkbin petio/work10 petio10.bin
 

@@ -154,3 +154,10 @@ net up<12>			loc=p62	 | iostandard=lvttl;
 net up<13>			loc=p69	 | iostandard=lvttl | pullup;
 net up<14>			loc=p116	 | iostandard=lvttl | pullup;
 
+# test bench only, must be low. Without this line ISE places it on any free pin
+# without a pull resistor. p38 is the chip select of the config flash. Nothing
+# else drives it, and as an unused pin it would have a pulldown as well.
+# (not p65, the flash data output, as the flash may still drive that)
+
+net test_enable		loc=p38 | iostandard=lvttl | pulldown;
+
