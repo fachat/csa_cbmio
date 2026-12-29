@@ -1,0 +1,731 @@
+----------------------------------------------------------------------------------
+-- Shell10 - CBMIO top level for the 1.0 boards
+--
+-- For 1.0B boards, and 1.0A boards that have IRQ and Phi2 swapped, so that
+-- Phi2 is on FPGA pin 23, and IRQ on FPGA pin 1. Use with pinout10.ucf
+--
+-- Differences to Shell.vhd (for 1.1 boards):
+--  * the keyboard columns are directly connected, there is no shift register
+--  * no UARTs and no I2C, as there is no 18.432MHz clock (and I2C is not connected)
+--  * the VSYNC input cannot be used, so a 50Hz VDRIVE signal is generated from Phi2
+--  * no joystick switch and no ATNA output
+--
+-- Please keep the rest in sync with Shell.vhd
+----------------------------------------------------------------------------------
+library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+use IEEE.STD_LOGIC_unsigned.ALL;
+use ieee.numeric_std.all;
+
+-- Uncomment the following library declaration if using
+-- arithmetic functions with Signed or Unsigned values
+--use IEEE.NUMERIC_STD.ALL;
+
+entity Shell10 is
+	Port (
+		phi2: in std_logic;
+		rwb: in std_logic;
+		niosel: in std_logic;
+		nres: in std_logic;
+		A: in std_logic_vector(11 downto 0);
+		D: inout std_logic_vector(7 downto 0);
+				
+		irq: out std_logic;
+		nbe: out std_logic;
+		
+		-- SPI (5V)
+		spiiosel: out std_logic;
+		spimosi: out std_logic;
+		spimiso: in std_logic;
+		spiclk: out std_logic;
+		
+		-- rs232 - not used, outputs are inactive
+		lrts: out std_logic;
+		ltx: out std_logic;
+		ldtr: out std_logic;
+		
+		-- "right" rs232
+		rrts: out std_logic;
+		rtx: out std_logic;
+		rdtr: out std_logic;
+		--rdcd: in std_logic;
+		--rri: in std_logic;
+		
+		-- cassette interface
+		c1sw: inout std_logic;
+		cwr: inout std_logic;
+		c1rd: in std_logic;
+		c1mtr: out std_logic;
+		
+		-- userport
+		up: inout std_logic_vector(13 downto 0);
+		
+		-- serial IEC
+		datain: in std_logic;
+		clkin: in std_logic;
+		satnin: in std_logic;
+		srqin: in std_logic;
+		dataout: out std_logic;
+		clkout: out std_logic;
+		satnout: out std_logic;
+		srqout: out std_logic;
+		
+		-- keyboard
+		ksel: out std_logic_vector(3 downto 0);
+		kin: in std_logic_vector(7 downto 0);
+		
+		-- IEEE488
+		dio: inout std_logic_vector(7 downto 0);
+		ren: inout std_logic;
+		ifc: inout std_logic;
+		ndac: inout std_logic;
+		nrfd: inout std_logic;
+		dav: inout std_logic;
+		eoi: inout std_logic;
+		atn: inout std_logic;
+		psrq: inout std_logic;
+		te: out std_logic;
+		dc: out std_logic
+	);
+end Shell10;
+
+architecture Behavioral of Shell10 is
+
+	-- generated VDRIVE: 20000 Phi2 cycles, i.e. 50Hz at 1MHz
+	constant VDRIVE_CYCLES: integer := 20000;
+	constant VDRIVE_LOW: integer := 1280;
+	signal vdrive_cnt: integer range 0 to VDRIVE_CYCLES - 1;
+	signal vdrive: std_logic;
+
+	signal D_in: std_logic_vector(7 downto 0);
+	signal D_out: std_logic_vector(7 downto 0);
+		
+	signal nbe_out: std_logic;
+	signal res: std_logic;
+	signal phi2_int: std_logic;
+	signal phi2_ibuf: std_logic;
+	
+
+	-- IEEE488 signals output from PET (depends on direction)
+	signal ieee_is_out: std_logic;	-- 1 when sending from host (us) to device (on bus)
+	signal ieee_drive: std_logic;	-- 1 when the FPGA may drive the 7516x terminal side
+	signal ieee_busy: std_logic;	-- 1 when ATN is given but a device still holds the bus
+	-- /IFC pulse after reset: 1024 phi2 cycles (about 1ms at 1MHz; IEEE488 needs at least 100us)
+	constant IFC_CYCLES: integer := 1024;
+	signal ifc_cnt: integer range 0 to IFC_CYCLES - 1;
+	signal ifc_out: std_logic;
+	signal ndac_out: std_logic;
+	signal nrfd_out: std_logic;
+	signal dav_out: std_logic;
+	signal atn_out: std_logic;
+	signal eoi_out: std_logic;
+	signal dio_out: std_logic_vector(7 downto 0);
+
+	-- Serial IEC
+	signal fserdir: std_logic;
+	
+	-- keyboard 
+
+	-- components and related signals
+	
+	component ioselect is
+    Port ( A : in  STD_LOGIC_VECTOR (11 downto 0);
+           niosel : in  STD_LOGIC;
+			  iopage : in STD_LOGIC;
+			  nres : in STD_LOGIC;
+			  nbe : out std_logic;
+           pia1 : out  STD_LOGIC;
+           pia2 : out  STD_LOGIC;
+           via1 : out  STD_LOGIC;
+           via2 : out  STD_LOGIC;
+           uart1 : out  STD_LOGIC;
+           uart2 : out  STD_LOGIC;
+           i2c : out STD_LOGIC);
+	end component;
+
+	signal i2c_sel: std_logic;
+
+	signal pia1_sel: std_logic;
+	signal pia1_irq: std_logic;
+	signal pia1_din: std_logic_vector(7 downto 0);
+	signal pia1_dout: std_logic_vector(7 downto 0);
+	signal pia1_pa_in: std_logic_vector(7 downto 0);
+	signal pia1_pa_dir: std_logic_vector(7 downto 0);
+	signal pia1_pa_out: std_logic_vector(7 downto 0);
+	signal pia1_ca1_in: std_logic;
+	signal pia1_ca2_in: std_logic;
+	signal pia1_ca2_out: std_logic;
+	signal pia1_pb_in: std_logic_vector(7 downto 0);
+	signal pia1_pb_dir: std_logic_vector(7 downto 0);
+	signal pia1_pb_out: std_logic_vector(7 downto 0);
+	signal pia1_cb1_in: std_logic;
+	signal pia1_cb2_in: std_logic;
+	signal pia1_cb2_out: std_logic;
+
+	signal pia2_sel: std_logic;
+	signal pia2_irq: std_logic;
+	signal pia2_din: std_logic_vector(7 downto 0);
+	signal pia2_dout: std_logic_vector(7 downto 0);
+	signal pia2_pa_in: std_logic_vector(7 downto 0);
+	signal pia2_pa_dir: std_logic_vector(7 downto 0);
+	signal pia2_pa_out: std_logic_vector(7 downto 0);
+	signal pia2_ca1_in: std_logic;
+	signal pia2_ca2_in: std_logic;
+	signal pia2_ca2_out: std_logic;
+	signal pia2_pb_in: std_logic_vector(7 downto 0);
+	signal pia2_pb_out: std_logic_vector(7 downto 0);
+	signal pia2_cb1_in: std_logic;
+	signal pia2_cb2_in: std_logic;
+	signal pia2_cb2_out: std_logic;
+
+	signal via1_sel: std_logic;
+	signal via1_irq: std_logic;
+	signal via1_wren: std_logic;
+	signal via1_rden: std_logic;
+	signal via1_din: std_logic_vector(7 downto 0);
+	signal via1_dout: std_logic_vector(7 downto 0);
+	signal via1_pa_in: std_logic_vector(7 downto 0);
+	signal via1_pa_out: std_logic_vector(7 downto 0);
+	signal via1_pa_dir: std_logic_vector(7 downto 0);
+	signal via1_ca1_in: std_logic;
+	signal via1_ca2_in: std_logic;
+	signal via1_ca2_out: std_logic;
+	signal via1_ca2_dir: std_logic;
+	signal via1_pb_in: std_logic_vector(7 downto 0);
+	signal via1_pb_out: std_logic_vector(7 downto 0);
+	signal via1_pb_dir: std_logic_vector(7 downto 0);
+	signal via1_cb1_in: std_logic;
+	signal via1_cb1_out: std_logic;
+	signal via1_cb1_dir: std_logic;
+	signal via1_cb2_in: std_logic;
+	signal via1_cb2_out: std_logic;
+	signal via1_cb2_dir: std_logic;
+
+	signal via2_sel: std_logic;
+	signal via2_irq: std_logic;
+	signal via2_wren: std_logic;
+	signal via2_rden: std_logic;
+	signal via2_din: std_logic_vector(7 downto 0);
+	signal via2_dout: std_logic_vector(7 downto 0);
+	signal via2_pa_in: std_logic_vector(7 downto 0);
+	signal via2_pa_out: std_logic_vector(7 downto 0);
+	signal via2_pa_dir: std_logic_vector(7 downto 0);
+	signal via2_ca1_in: std_logic;
+	signal via2_ca2_in: std_logic;
+	signal via2_ca2_out: std_logic;
+	signal via2_ca2_dir: std_logic;
+	signal via2_pb_in: std_logic_vector(7 downto 0);
+	signal via2_pb_out: std_logic_vector(7 downto 0);
+	signal via2_pb_dir: std_logic_vector(7 downto 0);
+	signal via2_cb1_in: std_logic;
+	signal via2_cb1_out: std_logic;
+	signal via2_cb1_dir: std_logic;
+	signal via2_cb2_in: std_logic;
+	signal via2_cb2_out: std_logic;
+	signal via2_cb2_dir: std_logic;
+	
+	signal uart1_sel: std_logic;
+
+	signal uart2_sel: std_logic;
+	
+	component pia6520 is
+    Port ( nres : in  STD_LOGIC;
+           phi2 : in  STD_LOGIC;
+           rwb : in  STD_LOGIC;
+           sel : in  STD_LOGIC;
+           irq : out  STD_LOGIC;
+			  addr : in STD_LOGIC_VECTOR(1 downto 0);
+           data_in : in  STD_LOGIC_VECTOR (7 downto 0);
+           data_out : out  STD_LOGIC_VECTOR (7 downto 0);
+
+           porta_in : in  STD_LOGIC_VECTOR (7 downto 0);
+           porta_dir : out  STD_LOGIC_VECTOR (7 downto 0);
+           porta_out : out  STD_LOGIC_VECTOR (7 downto 0);
+           ca1_in : in  STD_LOGIC;
+           ca2_in : in  STD_LOGIC;
+           ca2_out : out  STD_LOGIC;
+			  
+           portb_in : in  STD_LOGIC_VECTOR (7 downto 0);
+           portb_dir : out  STD_LOGIC_VECTOR (7 downto 0);
+           portb_out : out  STD_LOGIC_VECTOR (7 downto 0);
+           cb1_in : in  STD_LOGIC;
+           cb2_in : in  STD_LOGIC;
+           cb2_out : out  STD_LOGIC);
+	end component;
+
+	component via6522 is
+		port (
+			phi2        : in  std_logic;
+			reset       : in  std_logic;
+    
+			addr        : in  std_logic_vector(3 downto 0);
+			wen         : in  std_logic;
+			ren         : in  std_logic;
+			data_in     : in  std_logic_vector(7 downto 0);
+			data_out    : out std_logic_vector(7 downto 0);
+
+			-- pio --
+			port_a_o    : out std_logic_vector(7 downto 0);
+			port_a_t    : out std_logic_vector(7 downto 0);
+			port_a_i    : in  std_logic_vector(7 downto 0);
+    
+			port_b_o    : out std_logic_vector(7 downto 0);
+			port_b_t    : out std_logic_vector(7 downto 0);
+			port_b_i    : in  std_logic_vector(7 downto 0);
+
+			-- handshake pins
+			ca1_i       : in  std_logic;
+
+			ca2_o       : out std_logic;
+			ca2_i       : in  std_logic;
+			ca2_t       : out std_logic;
+    
+			cb1_o       : out std_logic;
+			cb1_i       : in  std_logic;
+			cb1_t       : out std_logic;
+    
+			cb2_o       : out std_logic;
+			cb2_i       : in  std_logic;
+			cb2_t       : out std_logic;
+
+			irq         : out std_logic );
+	end component;
+
+	-- helper components
+	
+	component ieeedir is
+    Port ( 
+           phi2 : in  STD_LOGIC;
+           nres : in  STD_LOGIC;
+           cmd : in  STD_LOGIC_VECTOR (7 downto 0);
+           atn_out : in  STD_LOGIC;
+           dav_out : in  STD_LOGIC;
+           dio_in : in  STD_LOGIC_VECTOR (7 downto 0);
+           dav_in : in  STD_LOGIC;
+           is_out : out STD_LOGIC;
+           drive : out STD_LOGIC;
+           busy : out STD_LOGIC
+	 );
+	end component;
+
+
+	-- which I/O page to use (either 8 or 9)
+	signal iopage: std_logic;
+	
+begin
+
+	
+	phi2_int <= phi2; --phi2_ibuf;
+	
+	-- $e8xx or $e9xx
+	iopage <= '0';
+		
+	irq <= pia1_irq 
+		or pia2_irq 
+		or via1_irq;
+	
+	res <= not(nres);
+	
+	D_in <= D;
+	D <= (others => 'Z') when rwb = '0'
+			else D_out;	
+	D_out <= pia1_dout when pia1_sel = '1'
+			else pia2_dout when pia2_sel = '1'
+			else via1_dout when via1_sel = '1'
+			else via2_dout when via2_sel = '1'
+			else "11101000";	-- open bus pattern $e8
+			--else (others => 'X');
+
+	-- I/O
+
+	-- RS232 is not available, so set the outputs to inactive
+	ltx <= '1';
+	lrts <= '1';
+	ldtr <= '1';
+	rtx <= '1';
+	rrts <= '1';
+	rdtr <= '1';
+
+	-- userport (inputs)
+	up(8) <= 'Z';
+	up(12) <= 'Z' when via1_cb1_dir = '0' else via1_cb1_out;
+	up(13) <= 'Z' when via1_pb_dir(5) = '0' else via1_pb_out(5);
+
+	-- SPI (5V)
+	spimosi <= '1';
+	spiclk <= '1';
+	spiiosel <= '1';
+	
+	-- IEEE488
+	
+	-- Using the 7516x interface chips
+	-- https://www.ti.com/lit/ds/symlink/sn75161b.pdf?ts=1774340006842
+	--
+	-- 75161 direction control; 0 = controller
+	-- ATN out, SRQ in, REN out, IFC out
+	dc <= '0';
+	-- 7516x talk enable; 0: DAV in, EOI in (ATN hi), NRFD out, NDAC out
+	-- 						 PET receives = TALK from device
+	-- 7516x talk enable; 1: DAV out, EOI out, NRFD in, NDAC in
+	-- 						 PET sends data = ATN, device LISTENs
+	te <= ieee_is_out;
+	
+	atn <= atn_out;
+	-- REN is active low, and always asserted on a PET (also never drives against
+	-- devices that ground it)
+	ren <= '0';
+	ifc <= ifc_out;
+	psrq <= 'Z';
+
+	-- the level translators are off during reset, so /IFC is pulsed after reset,
+	-- to make a device that is stuck in a transfer release the bus
+	ifc_p: process(phi2_int, nres)
+	begin
+		if (nres = '0') then
+			ifc_cnt <= 0;
+			ifc_out <= '0';
+		elsif (falling_edge(phi2_int)) then
+			if (ifc_cnt = IFC_CYCLES - 1) then
+				ifc_out <= '1';
+			else
+				ifc_cnt <= ifc_cnt + 1;
+			end if;
+		end if;
+	end process;
+
+	ndac <= '0' when ndac_out='0' and ieee_is_out = '0' else 'Z';
+	nrfd <= '0' when nrfd_out='0' and ieee_is_out = '0' else 'Z';
+	dav <= '0' when dav_out='0' and ieee_drive = '1' else 'Z';
+	eoi <= '0' when eoi_out='0' and ieee_drive = '1' else 'Z';
+	
+	dio(7) <= '0' when dio_out(7) = '0' and ieee_drive = '1' else 'Z';
+	dio(6) <= '0' when dio_out(6) = '0' and ieee_drive = '1' else 'Z';
+	dio(5) <= '0' when dio_out(5) = '0' and ieee_drive = '1' else 'Z';
+	dio(4) <= '0' when dio_out(4) = '0' and ieee_drive = '1' else 'Z';
+	dio(3) <= '0' when dio_out(3) = '0' and ieee_drive = '1' else 'Z';
+	dio(2) <= '0' when dio_out(2) = '0' and ieee_drive = '1' else 'Z';
+	dio(1) <= '0' when dio_out(1) = '0' and ieee_drive = '1' else 'Z';
+	dio(0) <= '0' when dio_out(0) = '0' and ieee_drive = '1' else 'Z';
+	
+	--dio(7 downto 0) <= dio_out when ieee_is_out = '1' else (others => 'Z');
+	
+	-- generated VDRIVE, as the VSYNC input does not work on the 1.0 boards.
+	-- It goes into the PIA as on the PET, so the interrupt can be masked and acknowledged
+	vdrive_p: process(phi2_int, nres)
+	begin
+		if (nres = '0') then
+			vdrive_cnt <= 0;
+			vdrive <= '1';
+		elsif (falling_edge(phi2_int)) then
+			if (vdrive_cnt = VDRIVE_CYCLES - 1) then
+				vdrive_cnt <= 0;
+				vdrive <= '0';
+			else
+				vdrive_cnt <= vdrive_cnt + 1;
+				if (vdrive_cnt = VDRIVE_LOW - 1) then
+					vdrive <= '1';
+				end if;
+			end if;
+		end if;
+	end process;
+	
+	----------------------------------------------------
+
+	pia1_c: pia6520
+	   Port map (
+			nres,
+         phi2_int,
+         rwb,
+         pia1_sel,
+         pia1_irq,
+			A(1 downto 0),
+         pia1_din,
+			pia1_dout,
+
+			pia1_pa_in,
+			pia1_pa_dir,
+			pia1_pa_out,			
+         pia1_ca1_in,
+         pia1_ca2_in,
+         pia1_ca2_out,
+
+			pia1_pb_in,
+			pia1_pb_dir,
+			pia1_pb_out,			
+         pia1_cb1_in,
+         pia1_cb2_in,
+         pia1_cb2_out
+		);
+
+	pia1_din <= D_in;
+	
+	ksel <= pia1_pa_out(3 downto 0);
+	pia1_pb_in <= kin;
+	
+	pia1_pa_in(7) <= up(10);
+	up(10) <= pia1_pa_out(7) when pia1_pa_dir(7) = '1' else 'Z';
+	
+	pia1_pa_in(6) <= eoi;
+	pia1_pa_in(5) <= '1';	-- cass#2 switch
+	pia1_pa_in(4) <= c1sw;	-- cass#1 switch
+	pia1_pa_in(3 downto 0) <= pia1_pa_out(3 downto 0);
+
+	c1sw <= pia1_pa_out(4) when pia1_pa_dir(0) = '1' else 'Z';
+	
+	-- cass#1 read
+	pia1_ca1_in <= c1rd;
+	-- eoi out
+	pia1_ca2_in <= 'X';
+	eoi_out <= pia1_ca2_out;
+	
+	pia1_cb1_in <= vdrive;
+	pia1_cb2_in <= '1';	-- c1mtr out
+	c1mtr <= pia1_cb2_out;
+	
+	----------------------------------------------------
+
+	pia2_c: pia6520
+	   Port map (
+			nres,
+         phi2_int,
+         rwb,
+         pia2_sel,
+         pia2_irq,
+			A(1 downto 0),
+         pia2_din,
+			pia2_dout,
+
+			pia2_pa_in,
+			pia2_pa_dir,
+			pia2_pa_out,			
+         pia2_ca1_in,
+         pia2_ca2_in,
+         pia2_ca2_out,
+
+			pia2_pb_in,
+			pia2_pa_dir,
+			pia2_pb_out,			
+         pia2_cb1_in,
+         pia2_cb2_in,
+         pia2_cb2_out
+		);
+
+	pia2_din <= D_in;
+	
+	pia2_pa_in <= dio;		-- dio out
+	pia2_pb_in <= dio;
+	dio_out <= pia2_pb_out;
+
+	pia2_ca1_in <= atn;
+	pia2_ca2_in <= 'X';		-- ndac out
+	ndac_out <= pia2_ca2_out;
+	
+	pia2_cb1_in <= psrq;
+	
+	pia2_cb2_in <= 'X';		-- dav out
+	dav_out <= pia2_cb2_out;
+		
+	----------------------------------------------------
+
+	via1_c: via6522
+	   Port map (
+         phi2_int,
+			res,
+			A(3 downto 0),
+			via1_wren,
+			via1_rden,			
+         via1_din,
+			via1_dout,
+
+			via1_pa_out,			
+			via1_pa_dir,			
+			via1_pa_in,
+
+			via1_pb_out,			
+			via1_pb_dir,
+			via1_pb_in,
+			
+         via1_ca1_in,
+			
+         via1_ca2_out,
+         via1_ca2_in,
+         via1_ca2_dir,
+
+         via1_cb1_out,
+         via1_cb1_in,
+         via1_cb1_dir,
+
+         via1_cb2_out,
+         via1_cb2_in,
+         via1_cb2_dir,
+			
+			via1_irq
+		);
+		
+	via1_wren <= '1' when via1_sel = '1' and rwb = '0' else '0';
+	via1_rden <= '1' when via1_sel = '1' and rwb = '1' else '0';
+	
+	via1_din <= D_in;
+
+	via1_pa_in(0) <= up(0);
+	via1_pa_in(1) <= up(1);
+	via1_pa_in(2) <= up(2);
+	via1_pa_in(3) <= up(3);
+	via1_pa_in(4) <= up(7);
+	via1_pa_in(5) <= up(6);
+	via1_pa_in(6) <= up(5);
+	via1_pa_in(7) <= up(4);
+	
+	via1_pb_in(0) <= ndac and ndac_out and not(ieee_busy);
+	via1_pb_in(1) <= 'Z'; -- nrfd out
+	via1_pb_in(2) <= 'Z'; -- atn out
+	via1_pb_in(3) <= cwr;
+	via1_pb_in(4) <= 'Z'; -- C2 MTR out
+	
+	up(0) <= via1_pa_out(0) when via1_pa_dir(0) = '1' else 'Z';
+	up(1) <= via1_pa_out(1) when via1_pa_dir(1) = '1' else 'Z';
+	up(2) <= via1_pa_out(2) when via1_pa_dir(2) = '1' else 'Z';
+	up(3) <= via1_pa_out(3) when via1_pa_dir(3) = '1' else 'Z';
+	up(4) <= via1_pa_out(7) when via1_pa_dir(7) = '1' else 'Z';
+	up(5) <= via1_pa_out(6) when via1_pa_dir(6) = '1' else 'Z';
+	up(6) <= via1_pa_out(5) when via1_pa_dir(5) = '1' else 'Z';
+	up(7) <= via1_pa_out(4) when via1_pa_dir(4) = '1' else 'Z';
+	
+	nrfd_out <= via1_pb_out(1);
+	atn_out <= via1_pb_out(2);
+	cwr <= via1_pb_out(3) when via1_pb_dir(3) = '1' else 'Z';
+	
+	-- c2mtr <= via_pb_out(4);
+	via1_pb_in(5) <= vdrive;
+	via1_pb_in(6) <= nrfd and nrfd_out and not(ieee_busy);
+	via1_pb_in(7) <= dav;
+	
+	-- graphic
+	up(11) <= via1_ca2_out when via1_ca2_dir = '1' else 'Z';
+	via1_ca2_in <= up(11);
+	
+	-- Userport CA1
+	via1_ca1_in <= up(8);
+	-- Cass#2 read
+	via1_cb1_in <= up(12);
+	
+	-- shift register in/out
+	up(9) <= via1_cb2_out when via1_cb2_dir = '1' else 'Z';
+	via1_cb2_in <= up(9);
+	
+	----------------------------------------------------
+
+	via2_c: via6522
+	   Port map (
+         phi2_int,
+			res,
+			A(3 downto 0),
+			via2_wren,
+			via2_rden,			
+         via2_din,
+			via2_dout,
+
+			via2_pa_out,			
+			via2_pa_dir,			
+			via2_pa_in,
+
+			via2_pb_out,			
+			via2_pb_dir,
+			via2_pb_in,
+			
+         via2_ca1_in,
+			
+         via2_ca2_out,
+         via2_ca2_in,
+         via2_ca2_dir,
+
+         via2_cb1_out,
+         via2_cb1_in,
+         via2_cb1_dir,
+
+         via2_cb2_out,
+         via2_cb2_in,
+         via2_cb2_dir,
+			
+			via2_irq
+		);
+		
+	via2_ca1_in <= '1';
+	via2_ca2_in <= '1';
+	
+	via2_wren <= '1' when via2_sel = '1' and rwb = '0' else '0';
+	via2_rden <= '1' when via2_sel = '1' and rwb = '1' else '0';
+	
+	via2_din <= D_in;
+	
+	-- joystick switch
+	-- (not available on the 1.0 boards)
+	
+	-- serial IEC bus
+	-- TODO: satna, fast bus
+	satnout 	<= via2_pb_out(3);
+	clkout 	<= via2_pb_out(4);
+	
+	dataout 	<= via2_pb_out(5) or not(via2_cb2_out) when fserdir = '0' 
+				else via2_pb_out(5);	
+	srqout <= not(via2_cb1_out) when fserdir = '0' 
+				else '0';
+	--	srqout <= '0';
+	
+	fserdir <= via2_pb_out(0);
+	
+	via2_cb1_in <= srqin or not(fserdir);
+	via2_cb2_in <= datain or not(fserdir);
+	
+	via2_pa_in <= (others => '1');
+	
+	via2_pb_in(0) <= '1'; -- fserdir
+	via2_pb_in(1) <= '1'; -- satna
+	via2_pb_in(2) <= not(satnin);	
+	via2_pb_in(3) <= via2_pb_out(3);	-- atnout
+	via2_pb_in(4) <= via2_pb_out(4);	-- clkout
+	via2_pb_in(5) <= via2_pb_out(5);	-- dataout
+	via2_pb_in(6) <= not(clkin);
+	via2_pb_in(7) <= not(datain);
+
+	----------------------------------------------------
+	
+	
+	----------------------------------------------------
+
+	ieeedir_c: ieeedir
+	port map(
+		phi2_int,
+		nres,
+		not(dio_out),
+		atn_out,
+		dav_out,
+		dio,
+		dav,
+		ieee_is_out,
+		ieee_drive,
+		ieee_busy
+	);
+
+	
+	-- IO select
+	select_c: ioselect
+	port map(
+		A,
+		niosel,
+		iopage,
+		nres,
+		nbe_out,
+		pia1_sel,
+		pia2_sel,
+		via1_sel,
+		via2_sel,
+		uart1_sel,
+		uart2_sel,
+		i2c_sel
+	);
+	
+	-- do not drive the data bus for the addresses of the missing UARTs and I2C
+	nbe <= nbe_out or uart1_sel or uart2_sel or i2c_sel;
+	
+end Behavioral;

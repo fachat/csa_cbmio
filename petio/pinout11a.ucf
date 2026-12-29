@@ -113,23 +113,23 @@ net ser_clk			PERIOD=54.253;
 
 # IEEE488
 
-net dio<0>			loc=p105		| iostandard=lvttl;
-net dio<1>			loc=p104		| iostandard=lvttl;
-net dio<2>			loc=p102		| iostandard=lvttl;
-net dio<3>			loc=p101		| iostandard=lvttl;
-net dio<4>			loc=p100		| iostandard=lvttl;
-net dio<5>			loc=p99		| iostandard=lvttl;
-net dio<6>			loc=p98		| iostandard=lvttl;
-net dio<7>			loc=p97		| iostandard=lvttl;
+net dio<0>			loc=p105		| iostandard=lvttl | pullup;
+net dio<1>			loc=p104		| iostandard=lvttl | pullup;
+net dio<2>			loc=p102		| iostandard=lvttl | pullup;
+net dio<3>			loc=p101		| iostandard=lvttl | pullup;
+net dio<4>			loc=p100		| iostandard=lvttl | pullup;
+net dio<5>			loc=p99		| iostandard=lvttl | pullup;
+net dio<6>			loc=p98		| iostandard=lvttl | pullup;
+net dio<7>			loc=p97		| iostandard=lvttl | pullup;
 
-net nrfd				loc=p92		| iostandard=lvttl;
-net ndac				loc=p93		| iostandard=lvttl;
-net dav				loc=p88		| iostandard=lvttl;
-net eoi				loc=p87		| iostandard=lvttl;
+net nrfd				loc=p92		| iostandard=lvttl | pullup;
+net ndac				loc=p93		| iostandard=lvttl | pullup;
+net dav				loc=p88		| iostandard=lvttl | pullup;
+net eoi				loc=p87		| iostandard=lvttl | pullup;
 net atn				loc=p85		| iostandard=lvttl;
 net ifc				loc=p94		| iostandard=lvttl;
 net ren				loc=p95		| iostandard=lvttl;
-net psrq				loc=p84		| iostandard=lvttl;
+net psrq				loc=p84		| iostandard=lvttl | pullup;
 net te				loc=p83		| iostandard=lvttl;
 net dc				loc=p82		| iostandard=lvttl;
 
@@ -153,4 +153,11 @@ net up<11>			loc=p137	 | iostandard=lvttl;
 net up<12>			loc=p62	 | iostandard=lvttl;
 net up<13>			loc=p69	 | iostandard=lvttl | pullup;
 net up<14>			loc=p116	 | iostandard=lvttl | pullup;
+
+# test bench only, must be low. Without this line ISE places it on any free pin
+# without a pull resistor. p38 is the chip select of the config flash. Nothing
+# else drives it, and as an unused pin it would have a pulldown as well.
+# (not p65, the flash data output, as the flash may still drive that)
+
+net test_enable		loc=p38 | iostandard=lvttl | pulldown;
 

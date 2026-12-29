@@ -101,23 +101,23 @@ net kin<7>			loc=p114		| iostandard=lvttl;
 
 # IEEE488
 
-net dio<0>			loc=p105		| iostandard=lvttl;
-net dio<1>			loc=p104		| iostandard=lvttl;
-net dio<2>			loc=p102		| iostandard=lvttl;
-net dio<3>			loc=p101		| iostandard=lvttl;
-net dio<4>			loc=p100		| iostandard=lvttl;
-net dio<5>			loc=p99		| iostandard=lvttl;
-net dio<6>			loc=p98		| iostandard=lvttl;
-net dio<7>			loc=p97		| iostandard=lvttl;
+net dio<0>			loc=p105		| iostandard=lvttl | pullup;
+net dio<1>			loc=p104		| iostandard=lvttl | pullup;
+net dio<2>			loc=p102		| iostandard=lvttl | pullup;
+net dio<3>			loc=p101		| iostandard=lvttl | pullup;
+net dio<4>			loc=p100		| iostandard=lvttl | pullup;
+net dio<5>			loc=p99		| iostandard=lvttl | pullup;
+net dio<6>			loc=p98		| iostandard=lvttl | pullup;
+net dio<7>			loc=p97		| iostandard=lvttl | pullup;
 
-net nrfd				loc=p92		| iostandard=lvttl;
-net ndac				loc=p93		| iostandard=lvttl;
-net dav				loc=p88		| iostandard=lvttl;
-net eoi				loc=p87		| iostandard=lvttl;
+net nrfd				loc=p92		| iostandard=lvttl | pullup;
+net ndac				loc=p93		| iostandard=lvttl | pullup;
+net dav				loc=p88		| iostandard=lvttl | pullup;
+net eoi				loc=p87		| iostandard=lvttl | pullup;
 net atn				loc=p85		| iostandard=lvttl;
 net ifc				loc=p94		| iostandard=lvttl;
 net ren				loc=p95		| iostandard=lvttl;
-net psrq				loc=p84		| iostandard=lvttl;
+net psrq				loc=p84		| iostandard=lvttl | pullup;
 net te				loc=p83		| iostandard=lvttl;
 net dc				loc=p82		| iostandard=lvttl;
 
